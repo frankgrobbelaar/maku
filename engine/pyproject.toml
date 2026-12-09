@@ -6,11 +6,11 @@ requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
     "anitopy>=2.1.1",
-    "fastapi>=0.165.0",
+    "fastapi>=0.166.0",
     "numpy>=2.5.5",
     "onnxruntime-directml>=1.24.4",
-    "typer>=0.29.2",
-    "uvicorn>=0.54.0",
+    "typer>=0.29.3",
+    "uvicorn>=0.56.0",
     "watchdog>=7.1.1",
 ]
 
@@ -19,7 +19,7 @@ maku = "maku.cli:app"
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.16.2",
+    "httpx2>=2.18.1",
     "pyinstaller>=6.22.3",
     "pyright>=1.1.414",
     "pytest>=9.2.0",

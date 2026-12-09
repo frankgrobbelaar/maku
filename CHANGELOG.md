@@ -8,6 +8,11 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+### Changed
+- The engine and the window are built with the newest versions of the libraries they use:
+  FastAPI 0.166 and Uvicorn 0.56, which answer the window, Tauri 2.13, the window itself, Lucide's
+  icons 1.89 and Vite 8.4.
+
 ## 1.4.0 - 2026-11-22
 
 ### Changed

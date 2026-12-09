@@ -1,7 +1,7 @@
 # Tauri (the shell)
 
 [Tauri 2](https://v2.tauri.app) turns the web UI into a Windows app: a native window drawn by
-WebView2, a small Rust program around it, and the installer and updater. Maku uses Tauri 2.12 with
+WebView2, a small Rust program around it, and the installer and updater. Maku uses Tauri 2.13 with
 Rust stable (edition 2024).
 
 ## Files
