@@ -8,6 +8,8 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-09
+
 ### Added
 - Keep your own links with a series or a film: its IMDb page, a fan wiki, a trailer. They sit
   in its About, after its page on TMDB and in your order, and open in your browser. "Add a
