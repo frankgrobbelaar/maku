@@ -29,6 +29,7 @@ describe("the installer's page before installing", () => {
   it("lists each file of a download that comes as several, and says when it's fetched", () => {
     assert.match(page, /3\. Whisper medium fp16 d397824, 1531 MB\r\n/);
     assert.match(page, /only when you first ask for what needs it/i);
+    assert.match(page, /Licence: LGPL-2\.1-or-later\r\nWhen Maku first starts\.\r\n/);
     assert.equal(page.match(/From: https:\/\/huggingface\.co\//g)?.length, 10);
   });
 

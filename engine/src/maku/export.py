@@ -37,6 +37,7 @@ def export_data(paths: DataPaths, folder: Path, now: datetime | None = None) -> 
             settings = _settings(source)
             changes = _changes_csv(source)
             library = _library_csv(source)
+            links = _links_csv(source)
             schema_version = db.schema_version(source)
 
         manifest = {
@@ -53,6 +54,8 @@ def export_data(paths: DataPaths, folder: Path, now: datetime | None = None) -> 
                 archive.writestr("changes.csv", changes.encode("utf-8-sig"))
             if library is not None:
                 archive.writestr("library.csv", library.encode("utf-8-sig"))
+            if links is not None:
+                archive.writestr("links.csv", links.encode("utf-8-sig"))
             archive.writestr("manifest.json", json.dumps(manifest, indent=2))
     return target
 
@@ -139,6 +142,24 @@ def _library_csv(conn: sqlite3.Connection) -> str | None:
     text = io.StringIO()
     writer = csv.writer(text)
     writer.writerow(_LIBRARY_COLUMNS)
+    writer.writerows(tuple(row) for row in rows)
+    return text.getvalue()
+
+
+_LINKS_COLUMNS = ("title", "kind", "year", "name", "address")
+
+
+def _links_csv(conn: sqlite3.Connection) -> str | None:
+    """The links the owner keeps with each title, in their order, or None before Maku kept any."""
+    if not _has_table(conn, "title_links"):
+        return None
+    rows = conn.execute(
+        "SELECT t.name, t.kind, t.year, l.name, l.url FROM title_links AS l"
+        " JOIN titles AS t ON t.id = l.title_id ORDER BY t.name, t.id, l.position"
+    )
+    text = io.StringIO()
+    writer = csv.writer(text)
+    writer.writerow(_LINKS_COLUMNS)
     writer.writerows(tuple(row) for row in rows)
     return text.getvalue()
 

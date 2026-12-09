@@ -8,6 +8,7 @@ import {
   EngineProvider,
   type Health,
   type LibraryFolder,
+  type UsedTool,
 } from "@/lib/engine";
 import type { ReadyUpdate } from "@/lib/updates";
 import { fakeEngine, READY, SETTINGS, SYSTEM } from "@/test/engine";
@@ -57,6 +58,94 @@ const DATA: DataSizes = {
   quarantine: [{ folder: "D:\\Maku quarantine", bytes: 3_400_000_000, files: 14 }],
   moved: null,
 };
+
+const USED: UsedTool[] = [
+  {
+    id: "webview2",
+    name: "Microsoft Edge WebView2",
+    version: "current",
+    purpose: "Draws Maku's window.",
+    licence: "Microsoft's WebView2 Runtime terms",
+    maker: "",
+    home: "https://developer.microsoft.com/microsoft-edge/webview2/",
+    kind: "tool",
+    source: "windows",
+    when: null,
+    size: 0,
+    state: "windows",
+    done: 0,
+    problem: null,
+    removable: false,
+  },
+  {
+    id: "ffmpeg",
+    name: "ffmpeg",
+    version: "9.0.2",
+    purpose: "Reads what each video holds, plays it, and converts it.",
+    licence: "LGPL-2.1-or-later",
+    maker: "",
+    home: "https://ffmpeg.org",
+    kind: "tool",
+    source: "download",
+    when: "setup",
+    size: 76_972_461,
+    state: "ready",
+    done: 76_972_461,
+    problem: null,
+    removable: false,
+  },
+  {
+    id: "speech-best",
+    name: "Whisper medium",
+    version: "fp16 d397824",
+    purpose: "Makes English subtitles at Best.",
+    licence: "MIT",
+    maker: "OpenAI",
+    home: "https://github.com/openai/whisper",
+    kind: "model",
+    source: "download",
+    when: "asked",
+    size: 1_530_853_088,
+    state: "ready",
+    done: 1_530_853_088,
+    problem: null,
+    removable: true,
+  },
+  {
+    id: "speech-fast",
+    name: "Whisper small",
+    version: "fp16 36050c4",
+    purpose: "Makes English subtitles at Fast.",
+    licence: "MIT",
+    maker: "OpenAI",
+    home: "https://github.com/openai/whisper",
+    kind: "model",
+    source: "download",
+    when: "asked",
+    size: 486_233_536,
+    state: "missing",
+    done: 0,
+    problem: null,
+    removable: false,
+  },
+  {
+    id: "speech-detector",
+    name: "pyannote segmentation",
+    version: "3.0",
+    purpose: "Hears where people are speaking.",
+    licence: "MIT",
+    maker: "pyannote",
+    home: "https://huggingface.co/pyannote/segmentation-3.0",
+    kind: "model",
+    source: "shipped",
+    when: null,
+    size: 5_986_908,
+    state: "shipped",
+    done: 0,
+    problem: null,
+    removable: false,
+  },
+];
 
 /** A local time `daysAgo` days back, as the engine writes a backup's: "2026-10-11T03:00". */
 function stamp(daysAgo: number, time: string): string {
@@ -719,6 +808,86 @@ describe("SettingsPage", () => {
     expect(await screen.findByText("Checked in installed copies of Maku")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check for a new version" })).toBeNull();
     expect(checks()).toBe(0);
+  });
+
+  it("lists every AI model and tool, what each is for, and whether it's on this PC", async () => {
+    const fetch = fakeEngine({
+      "/tools/all": USED,
+      "/health": HEALTH,
+      "POST /tools/speech-fast/download": { ...USED[3], state: "downloading" },
+      "DELETE /tools/speech-best": null,
+    });
+    renderSettings("ai");
+
+    const uses = await screen.findByRole("region", { name: "What Maku uses" });
+    expect(screen.getByRole("link", { name: "AI and tools" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(uses).toHaveTextContent("On this PC3 models and tools1.6 GB in all");
+    expect(uses).toHaveTextContent("Not downloaded yet1486 MB, when first needed");
+    expect(uses).toHaveTextContent(
+      "Kept inC:\\Users\\Someone\\AppData\\Local\\Maku\\toolsMoves with the data folder",
+    );
+
+    const models = screen.getByRole("region", { name: "AI models" });
+    const rows = within(models).getAllByRole("listitem");
+    expect(rows.map((row) => within(row).getByText(/^(Whisper|pyannote)/).textContent)).toEqual([
+      "Whisper medium",
+      "Whisper small",
+      "pyannote segmentation",
+    ]);
+    const [best, fast, detector] = rows as [HTMLElement, HTMLElement, HTMLElement];
+    expect(best).toHaveTextContent("Makes English subtitles at Best.");
+    expect(best).toHaveTextContent(
+      "Comes down the first time you make subtitles at Best · OpenAI · MIT",
+    );
+    expect(best).toHaveTextContent("On this PC1.5 GB");
+    expect(fast).toHaveTextContent("Not downloaded yet486 MB");
+    expect(detector).toHaveTextContent("Comes with Maku · pyannote · MIT");
+    expect(within(detector).queryByRole("button", { name: /Download|Remove/ })).toBeNull();
+
+    const tools = screen.getByRole("region", { name: "Tools" });
+    expect(tools).toHaveTextContent("Came down the first time Maku started · LGPL-2.1-or-later");
+    expect(tools).toHaveTextContent("Part of Windows · Microsoft's WebView2 Runtime terms");
+    expect(tools).not.toHaveTextContent("current");
+
+    // Each has its official page, opened in the browser.
+    within(detector)
+      .getByRole("button", { name: "Official page of pyannote segmentation" })
+      .click();
+    await waitFor(() =>
+      expect(shell.invoke).toHaveBeenCalledWith("open_link", {
+        address: "https://huggingface.co/pyannote/segmentation-3.0",
+      }),
+    );
+
+    within(fast).getByRole("button", { name: "Download" }).click();
+    await waitFor(() => expect(sent(fetch, "POST", "/tools/speech-fast/download")).toHaveLength(1));
+    within(best).getByRole("button", { name: "Remove from this PC" }).click();
+    await waitFor(() => expect(sent(fetch, "DELETE", "/tools/speech-best")).toHaveLength(1));
+  });
+
+  it("says why a model stays on this PC", async () => {
+    fakeEngine({
+      "/tools/all": USED,
+      "/health": HEALTH,
+      "DELETE /tools/speech-best": () =>
+        Response.json(
+          {
+            detail: "Subtitles at Best are in the queue. Remove Whisper medium once they're made.",
+          },
+          { status: 409 },
+        ),
+    });
+    renderSettings("ai");
+
+    const models = await screen.findByRole("region", { name: "AI models" });
+    within(models).getByRole("button", { name: "Remove from this PC" }).click();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Subtitles at Best are in the queue. Remove Whisper medium once they're made.",
+    );
   });
 
   it("takes an unknown section to the first", async () => {

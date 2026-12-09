@@ -30,6 +30,7 @@ export function beforeYouInstall(downloads, licence) {
     lines.push(item.purpose);
     lines.push(`Licence: ${item.licence}`);
     if (item.when === "asked") lines.push("Only when you first ask for what needs it.");
+    else if (item.by === "maku") lines.push("When Maku first starts.");
     for (const file of item.files?.length ? item.files : [item]) {
       lines.push(`From: ${file.url}`);
       if (file.sha256) lines.push(`SHA-256: ${file.sha256}`);

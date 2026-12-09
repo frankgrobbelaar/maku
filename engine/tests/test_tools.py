@@ -1,9 +1,10 @@
 """The tools Maku downloads: ffmpeg on first run, checked, unpacked and found again, and the
-speech models, file by file, the first time they're wanted."""
+speech models, file by file, the first time they're wanted, and off the PC again."""
 
 import hashlib
 import io
 import re
+import threading
 import zipfile
 from dataclasses import replace
 from pathlib import Path
@@ -12,7 +13,7 @@ from urllib.error import URLError
 import pytest
 
 from maku.config import DataPaths
-from maku.tools import Download, File, Tools, manifest
+from maku.tools import Download, File, ToolBusyError, ToolNeededError, Tools, manifest
 
 PROGRAM = "ffprobe.exe"
 
@@ -373,3 +374,64 @@ def test_a_development_copy_of_a_model_can_stand_in(
     [(_, progress)] = tools.status()
     assert progress.state == "ready"
     assert tools.folder("speech-test") == own
+
+
+def test_a_downloaded_model_comes_off_this_pc_to_be_fetched_again_when_needed(paths: DataPaths):
+    tools = Tools(paths, items=(model_listing(),), fetch=Serving(MODEL_FILES))
+    downloaded(tools, "speech-test")
+
+    tools.remove("speech-test")
+
+    [(_, progress)] = tools.status()
+    assert progress.state == "missing"
+    assert tools.folder("speech-test") is None
+    assert list(paths.tools.iterdir()) == []
+
+
+def test_what_maku_needs_itself_is_never_removed(paths: DataPaths):
+    tools = Tools(paths, items=(listing(BUILD),), fetch=serving(BUILD))
+    downloaded(tools)
+
+    with pytest.raises(ToolNeededError, match="Maku needs ffmpeg"):
+        tools.remove("ffmpeg")
+    assert tools.path("ffprobe") is not None
+
+
+def test_a_model_in_use_stays_and_says_so(paths: DataPaths, monkeypatch: pytest.MonkeyPatch):
+    tools = Tools(paths, items=(model_listing(),), fetch=Serving(MODEL_FILES))
+    downloaded(tools, "speech-test")
+
+    def held(self: Path, target: Path) -> Path:
+        raise PermissionError("The process cannot access the file")
+
+    monkeypatch.setattr(Path, "rename", held)
+
+    with pytest.raises(ToolBusyError, match="Maku is using Whisper test right now"):
+        tools.remove("speech-test")
+    assert tools.folder("speech-test") == paths.tools / "speech-test"
+
+
+def test_a_model_never_downloaded_is_already_off(paths: DataPaths):
+    tools = Tools(paths, items=(model_listing(),), fetch=Serving(MODEL_FILES))
+
+    tools.remove("speech-test")  # nothing to do
+
+    assert tools.folder("speech-test") is None
+
+
+def test_a_model_still_coming_down_stays(paths: DataPaths):
+    release = threading.Event()
+    serving_model = Serving(MODEL_FILES)
+
+    def slow(url: str) -> io.BytesIO:
+        release.wait(10)
+        return serving_model(url)
+
+    tools = Tools(paths, items=(model_listing(),), fetch=slow)
+    tools.start("speech-test")
+
+    with pytest.raises(ToolBusyError, match="Whisper test is still coming down"):
+        tools.remove("speech-test")
+    release.set()
+    tools.wait("speech-test", timeout=10)
+    assert tools.folder("speech-test") == paths.tools / "speech-test"

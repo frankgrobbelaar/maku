@@ -43,6 +43,7 @@ const UNKNOWN: TitleDetail["about"] = {
   minutes: null,
   tmdbType: null,
   tmdbId: null,
+  links: [],
 };
 
 const HARBOUR: TitleDetail = {
@@ -968,6 +969,7 @@ describe("TitlePage", () => {
         minutes: 24,
         tmdbType: "tv",
         tmdbId: 40211,
+        links: [],
       },
     });
 
@@ -979,16 +981,116 @@ describe("TitlePage", () => {
     expect(about).toHaveTextContent("StatusFinished");
     expect(about).toHaveTextContent("Length24 min an episode");
 
-    // Its page on TMDB is the one place to read more.
+    // Its page on TMDB is the place to read more, till the owner adds links of their own.
     expect(
       within(about)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["On TMDB"]);
+    ).toEqual(["On TMDB", "Add a link"]);
     within(about).getByRole("button", { name: "On TMDB" }).click();
     await waitFor(() =>
       expect(shell.invoke).toHaveBeenCalledWith("open_tmdb_page", { kind: "tv", id: 40211 }),
     );
+  });
+
+  it("opens the links the owner keeps with a title, after TMDB's, in their order", async () => {
+    renderTitle({
+      ...HARBOUR,
+      about: {
+        ...UNKNOWN,
+        tmdbType: "tv",
+        tmdbId: 40211,
+        links: [
+          { name: "IMDb", url: "https://www.imdb.com/title/tt0000000/", site: "imdb.com" },
+          {
+            name: "",
+            url: "https://en.wikipedia.org/wiki/The_Harbour_Line",
+            site: "en.wikipedia.org",
+          },
+        ],
+      },
+    });
+
+    const about = await screen.findByRole("region", { name: "About" });
+    expect(
+      within(about)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["On TMDB", "IMDb", "en.wikipedia.org", "Edit links"]);
+    expect(within(about).getByRole("button", { name: "IMDb" })).toHaveAttribute(
+      "title",
+      "https://www.imdb.com/title/tt0000000/",
+    );
+    within(about).getByRole("button", { name: "en.wikipedia.org" }).click();
+    await waitFor(() =>
+      expect(shell.invoke).toHaveBeenCalledWith("open_link", {
+        address: "https://en.wikipedia.org/wiki/The_Harbour_Line",
+      }),
+    );
+  });
+
+  it("adds a link, a web address without its https:// taken as one", async () => {
+    const fetch = renderTitle(HARBOUR, undefined, null, {
+      "PUT /titles/1/links": (init: RequestInit) =>
+        (JSON.parse(String(init.body)) as { links: { name: string; url: string }[] }).links.map(
+          (link) => ({ ...link, site: "imdb.com" }),
+        ),
+    });
+
+    (await screen.findByRole("button", { name: "Add a link" })).click();
+    const dialog = await screen.findByRole("dialog", { name: "Links" });
+    expect(dialog).toHaveTextContent(
+      "The Harbour Line · its pages elsewhere, opened in your browser",
+    );
+    expect(dialog).toHaveTextContent("Maku never opens a link by itself.");
+    const name = within(dialog).getByRole("textbox", { name: "Name of link 1" });
+    const address = within(dialog).getByRole("textbox", { name: "Address of link 1" });
+    expect(name).toHaveAttribute("placeholder", "Name");
+    fireEvent.change(address, { target: { value: "www.imdb.com/title/tt0000000/" } });
+    // Left without a name, a link is called by its site.
+    expect(name).toHaveAttribute("placeholder", "imdb.com");
+    within(dialog).getByRole("button", { name: "Add a link" }).click();
+    // A second row, left empty, goes.
+    expect(await within(dialog).findByRole("textbox", { name: "Name of link 2" })).toHaveFocus();
+    within(dialog).getByRole("button", { name: "Save links" }).click();
+
+    await waitFor(() => expect(sent(fetch, "PUT", "/titles/1/links")).toHaveLength(1));
+    const [[, init]] = sent(fetch, "PUT", "/titles/1/links") as [[unknown, RequestInit]];
+    expect(JSON.parse(String(init.body))).toEqual({
+      links: [{ name: "", url: "https://www.imdb.com/title/tt0000000/" }],
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("changes nothing while a link isn't a web address, and says so under it", async () => {
+    const links = [
+      { name: "IMDb", url: "https://www.imdb.com/title/tt0000000/", site: "imdb.com" },
+    ];
+    const fetch = renderTitle({ ...HARBOUR, about: { ...UNKNOWN, links } }, undefined, null, {
+      "PUT /titles/1/links": [],
+    });
+
+    (await screen.findByRole("button", { name: "Edit links" })).click();
+    const dialog = await screen.findByRole("dialog", { name: "Links" });
+    const address = within(dialog).getByRole("textbox", { name: "Address of link 1" });
+    expect(address).toHaveValue("https://www.imdb.com/title/tt0000000/");
+    fireEvent.change(address, { target: { value: "harbour line fans" } });
+    within(dialog).getByRole("button", { name: "Save links" }).click();
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Use a web address, such as imdb.com or https://example.com/page",
+    );
+    expect(address).toHaveAttribute("aria-invalid", "true");
+    expect(address).toHaveValue("harbour line fans");
+    expect(sent(fetch, "PUT", "/titles/1/links")).toHaveLength(0);
+
+    // Taking the link away instead saves the title without links.
+    within(dialog).getByRole("button", { name: "Remove IMDb" }).click();
+    await waitFor(() => expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument());
+    within(dialog).getByRole("button", { name: "Save links" }).click();
+    await waitFor(() => expect(sent(fetch, "PUT", "/titles/1/links")).toHaveLength(1));
+    const [[, init]] = sent(fetch, "PUT", "/titles/1/links") as [[unknown, RequestInit]];
+    expect(JSON.parse(String(init.body))).toEqual({ links: [] });
   });
 
   it("says when there's no synopsis yet, and a film's length and release", async () => {
@@ -1002,8 +1104,12 @@ describe("TitlePage", () => {
     expect(about).toHaveTextContent("Released30 Mar 2013");
     expect(about).toHaveTextContent("StatusOut");
     expect(about).toHaveTextContent("Length1 h 45 min");
-    // Without its number on TMDB, there's no page to open.
-    expect(within(about).queryByRole("button")).not.toBeInTheDocument();
+    // Without its number on TMDB, there's no page to open: only the owner's links can be.
+    expect(
+      within(about)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Add a link"]);
   });
 
   it("shows a season's videos from its name in Seasons", async () => {

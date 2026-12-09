@@ -254,6 +254,45 @@ export const useTools = () =>
 /** Starts downloading a tool: `download.mutate({ path: "/tools/ffmpeg/download" })`. */
 export const useDownloadTool = () => useEngineAction<Tool>(["/tools"]);
 
+/** Something Maku uses, for Settings > AI and tools: an AI model or a tool, what it's for, who
+ * makes it, its official page, and how it stands on this PC. */
+export interface UsedTool {
+  id: string;
+  name: string;
+  version: string;
+  purpose: string;
+  licence: string;
+  /** "OpenAI"; "" where Settings doesn't name one. */
+  maker: string;
+  /** Its official page. */
+  home: string;
+  kind: "model" | "tool";
+  /** Maku downloads it; it comes inside Maku; or Windows has it (the installer fetches it if
+   * not). */
+  source: "download" | "shipped" | "windows";
+  /** A download's: on first run, or the first time the owner asks for what needs it. */
+  when: "setup" | "asked" | null;
+  /** In bytes; 0 for Windows' own. */
+  size: number;
+  state: ToolState | "shipped" | "windows";
+  done: number;
+  problem: string | null;
+  /** A model fetched when asked, on this PC now: it can come off again. */
+  removable: boolean;
+}
+
+/** Everything Maku uses, asked again every second while one is downloading. */
+export const useUsedTools = () =>
+  useEngineQuery<UsedTool[]>("/tools/all", (tools) =>
+    tools?.some((tool) => tool.state === "downloading" || tool.state === "unpacking")
+      ? 1000
+      : false,
+  );
+
+/** Takes a model fetched when asked off this PC: `remove.mutate({ path: "/tools/speech-best" })`.
+ * It comes down again the next time it's needed. */
+export const useRemoveTool = () => useEngineAction<void>(["/tools"], "DELETE");
+
 /** A folder in the library. */
 export interface LibraryFolder {
   id: number;
@@ -761,7 +800,24 @@ export interface TitleAbout {
   /** Its page on TMDB. */
   tmdbType: "tv" | "movie" | null;
   tmdbId: number | null;
+  /** The links the owner keeps with it, in their order. */
+  links: TitleLink[];
 }
+
+/** A link the owner keeps with a title: a page of it elsewhere, opened in the browser. */
+export interface TitleLink {
+  /** As the owner named it; "" for its site's own. */
+  name: string;
+  /** A web address, http or https. */
+  url: string;
+  /** The site it's on, to name it by when it has no name: "imdb.com". */
+  site: string;
+}
+
+/** Keeps a title's links as the owner leaves them, in their order:
+ * `save.mutate({ path: "/titles/7/links", body: { links: [{ name, url }] } })`. A row left empty
+ * goes; one that isn't a web address changes nothing, and the engine says why. */
+export const useSaveLinks = () => useEngineAction<TitleLink[]>(["/titles"], "PUT");
 
 /** A video in full, for its details. */
 export interface FileDetails {

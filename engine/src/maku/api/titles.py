@@ -11,11 +11,12 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import FileResponse
 
-from maku import artwork, franchises, titles, watched
+from maku import artwork, franchises, links, titles, watched
 from maku.api.common import ApiModel, Database, Paths, Web
 from maku.core.catalog import Episode, TitleKind, tmdb_of
 from maku.core.franchise import Member
 from maku.core.languages import heard_in, listed
+from maku.core.links import Link, LinkError, kept_links, site
 from maku.core.report import GAP_ANALYSIS_FILE
 from maku.languages import beside
 from maku.preferences import library_standard
@@ -142,8 +143,30 @@ class MissingTitle(ApiModel):
     tmdb_id: int
 
 
+class TitleLink(ApiModel):
+    """A link the owner keeps with a title: a page of it elsewhere."""
+
+    name: str  # as the owner named it; "" for its site's own
+    url: str  # a web address, http or https
+    site: str  # the site it's on, to name it by when it has no name: "imdb.com"
+
+
+class LinkTyped(ApiModel):
+    """A link as the owner typed it: Maku puts https:// in front of an address without one."""
+
+    name: str = ""
+    url: str = ""
+
+
+class TitleLinks(ApiModel):
+    """A title's links, in the order the owner puts them."""
+
+    links: list[LinkTyped]
+
+
 class TitleAbout(ApiModel):
-    """What a title's About panel says (maku/core/about.py), and where to read more of it."""
+    """What a title's About panel says (maku/core/about.py), and where to read more of it: its
+    page on TMDB, and the links the owner keeps with it."""
 
     overview: str | None
     genres: list[str]
@@ -154,6 +177,7 @@ class TitleAbout(ApiModel):
     minutes: int | None  # an episode's usual length, or the film's
     tmdb_type: Literal["tv", "movie"] | None  # its page on TMDB
     tmdb_id: int | None
+    links: list[TitleLink]  # the owner's own, in their order
 
 
 class FranchiseMissing(ApiModel):
@@ -293,7 +317,26 @@ def _about(conn: Database, found: Title) -> TitleAbout:
         minutes=said.minutes if said else None,
         tmdb_type="tv" if media == "tv" else "movie" if media == "movie" else None,
         tmdb_id=int(number) if number.isdigit() else None,
+        links=[_link(link) for link in links.links_of(conn, found.id)],
     )
+
+
+@router.put("/titles/{title_id}/links")
+def save_links(title_id: int, body: TitleLinks, conn: Database) -> list[TitleLink]:
+    """Keeps a title's links as the owner leaves them, in their order (maku/core/links.py): a
+    row left empty goes, and one that isn't a web address changes nothing and says why."""
+    if titles.title(conn, title_id, _today()) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Maku has no such title.")
+    try:
+        kept = kept_links((typed.name, typed.url) for typed in body.links)
+    except LinkError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    links.keep(conn, title_id, kept)
+    return [_link(link) for link in kept]
+
+
+def _link(link: Link) -> TitleLink:
+    return TitleLink(name=link.name, url=link.url, site=site(link.url))
 
 
 def _video(row: sqlite3.Row, beside_it: list[str], seen: dict[int, watched.Watch]) -> TitleFile:

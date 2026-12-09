@@ -244,4 +244,14 @@ MIGRATIONS: Final[tuple[str, ...]] = (
         PRIMARY KEY (title_id, season, number)
     ) STRICT;
     """,
+    # 2. The links the owner keeps with a title (maku/links.py).
+    """
+    CREATE TABLE title_links (
+        title_id INTEGER NOT NULL REFERENCES titles (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,  -- the owner's order, from 0
+        name     TEXT NOT NULL,     -- as the owner named it; '' for its site's own
+        url      TEXT NOT NULL,     -- a web address, http or https (maku/core/links.py)
+        PRIMARY KEY (title_id, position)
+    ) STRICT;
+    """,
 )

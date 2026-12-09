@@ -163,6 +163,18 @@ Everything decided so far. Don't ask again; change only with the owner.
   would be great on here to see somehow if the series has been downloaded"), missing or still to
   air; a season put out at once is one card ("5 of 8 in your library"). Titles and collections
   sit in the Library; the scan and subtitles for the whole library sit in Home.
+- **Links** (the owner, 2026-12-09: "the ability to add some links to the library items"): a
+  title's About ends with its page on TMDB and the owner's own links after it, in their order,
+  each opened in the browser; "Edit links" ("Add a link" while there are none) opens Links, a
+  name and a web address a row. https:// goes in front of an address without a scheme, a link
+  without a name is called by its site, and only http and https addresses are kept and opened
+  (the shell's `open_link`), 20 a title at most. They're in the export (`links.csv`).
+- **AI and tools** in Settings (the owner, 2026-12-09: "add all the AI models in a new section,
+  so we can see all that has been downloaded and not downloaded", "explaining nicely what they
+  are used for", "add the official links as well"): everything Maku uses, AI models then tools,
+  each with what it's for, when it comes, who makes it, its licence, official page and size, and
+  whether it's on this PC. A speech model can come down there, or off again (not while
+  subtitles that need it wait in the queue); ffmpeg stays.
 - Everything else Kura does stays, for series and movies: the gap analysis per series (a Markdown
   report), clean names (Plex's layout, never named in the app: "Clean names" or "Keep my names"),
   tidy folders with undo, quarantine, the queue with nights only, English subtitles made on the PC
@@ -214,9 +226,12 @@ Everything decided so far. Don't ask again; change only with the owner.
   `app/src/components/maku-logo.tsx`), Claude's design at the owner's word ("I will let you
   choose").
 - Canvases: [Maku Design](https://claude.ai/artifact/1pVuwSLdjXnp4gPJygp8B8) (the names and the
-  schemes) and [Maku Library tab](https://claude.ai/artifact/TDGET6MZqsV9xiFEea6mYv) (Home and
-  the Library, the owner's "That looks really good, go for it", 2026-11-13). Kura's canvases are
-  the source for every other screen's layout.
+  schemes), [Maku Library tab](https://claude.ai/artifact/TDGET6MZqsV9xiFEea6mYv) (Home and
+  the Library, the owner's "That looks really good, go for it", 2026-11-13),
+  [Maku and Kura links](https://claude.ai/artifact/ArD2gKr2YGPUxMt827BNsA) ("That looks good")
+  and [AI and tools in Settings](https://claude.ai/artifact/Tr6m7Cir1J6Nk9aTfiuNrj) ("the
+  settings look good, build them"), both 2026-12-09. Kura's canvases are the source for every
+  other screen's layout.
 
 **Architecture**
 - As Kura: Tauri 2 shell, React + Tailwind + shadcn/ui UI, Python engine sidecar built with

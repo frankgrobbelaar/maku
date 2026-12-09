@@ -42,6 +42,7 @@ def test_export_writes_one_zip_with_the_database_settings_and_manifest(
         assert sorted(zipped.namelist()) == [
             "changes.csv",
             "library.csv",
+            "links.csv",
             "maku.db",
             "manifest.json",
             "settings.json",

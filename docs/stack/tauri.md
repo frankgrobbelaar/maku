@@ -13,7 +13,7 @@ Rust stable (edition 2024).
 | `app/src-tauri/src/updater.rs` | Updates from the GitHub releases |
 | `app/src-tauri/src/tray.rs` | The tray icon, starting with Windows, and notifications |
 | `app/src-tauri/src/look.rs` | Making the window in the look chosen: light or dark, and the colour scheme |
-| `app/src-tauri/src/links.rs` | The pages the window may open in the browser |
+| `app/src-tauri/src/links.rs` | The pages the window may open in the browser: named ones, and web addresses (http and https only) |
 | `app/src-tauri/src/process.rs` | Running console programs without a console window |
 | `app/src-tauri/tauri.conf.json` | Name, version source, window, security policy, bundle, updater address and key |
 | `app/src-tauri/tauri.bundle.conf.json` | Extra settings for building the installer (see below) |
@@ -54,6 +54,7 @@ The UI calls the shell through these commands and listens to two events:
 | `prepare_update` | command | Check for an update and download it; returns its version or nothing |
 | `install_update` | command | Stop the engine, run the installer, let it reopen Maku |
 | `open_downloads_page`, `open_tmdb_api_page`, `open_tmdb_page` | command | Open the downloads page, TMDB's page of API keys, or a show's or film's page on TMDB (by kind and number), in the browser |
+| `open_link` | command | Open a web page in the browser: a link the owner keeps with a title, or a model's or tool's official page in Settings > AI and tools. Anything but an http or https address to a host with a dot in its name is refused, so it can't start a program or open a file |
 | `pick_folder`, `pick_export` | command | Windows' folder picker, or its file picker for an export; nothing when cancelled |
 | `open_folder`, `show_in_folder` | command | Open a folder in Explorer, or show a file there, selected |
 | `start_with_windows`, `set_start_with_windows` | command | Whether Maku starts with Windows, in the tray |
@@ -89,9 +90,11 @@ the person, so write it as a sentence.
 - **dialog**: Windows' folder picker, for "Add a folder". Maku opens it from Rust too
   (`dialogs.rs`, `pick_folder`), so the window needs no dialog permission.
 - **opener**: opens web pages in the default browser. Maku drives it from Rust too (`links.rs`):
-  the window asks for a page by name (`open_downloads_page`), or for a title's page on TMDB by its
-  kind and number (`open_tmdb_page`, which makes the address itself), so it needs no opener
-  permission and can't be steered to any other address.
+  the window asks for a page by name (`open_downloads_page`), for a title's page on TMDB by its
+  kind and number (`open_tmdb_page`, which makes the address itself), or gives a web address
+  (`open_link`: the owner's links, and the official pages in Settings > AI and tools), which the
+  shell opens only if it's http or https to a named host. So the window needs no opener
+  permission, and can't be steered to a file or another program's address.
 - **The tray** (Tauri's `tray-icon` feature, `tray.rs`): an icon in the notification area while
   Maku runs, with Open Maku and Quit Maku; a click opens the window.
 - **autostart**: "Start with Windows" in Settings > General, which Windows keeps in its own list

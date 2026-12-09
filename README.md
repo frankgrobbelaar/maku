@@ -44,7 +44,8 @@ this?", with stills and a quick look at the file.
 ### 2. See what's missing
 
 Every title gets a page: what it's about, its seasons, an episode map, the episodes that aired
-that you don't have, and a gap report beside the files. Films TMDB keeps together are one
+that you don't have, and a gap report beside the files. Keep your own links with it too (its
+IMDb page, a fan wiki, a trailer), beside its page on TMDB, each opened in your browser. Films TMDB keeps together are one
 collection, with the films you don't have yet in their places, and Maku keeps watching for new
 ones. The Library lays the episodes of your shows along the days they air: the last four weeks,
 so you see what you've missed, and all that's still to come, each saying whether you have it.
@@ -149,6 +150,8 @@ pink; and Graphite, black and white.
 Every model runs on your own PC, and no video or sound leaves it. The voice detector ships inside
 Maku; Whisper is downloaded the first time you make subtitles, from the source the installer's
 first page lists. Maku converts without AI: it never invents detail a picture doesn't have.
+Settings › AI and tools lists every model and tool Maku uses, what each is for, its official
+page and whether it's on your PC yet, and takes a speech model off again to free its room.
 
 <table>
   <tr>

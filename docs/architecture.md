@@ -101,6 +101,7 @@ maku/
   watch.py        keeping the library current while Maku is open: watching, refreshing
   probe.py        running ffprobe on one file
   tools.py        downloading what downloads.json lists: ffmpeg, and the speech models when asked
+                  (and taking one off again); what comes inside Maku, for Settings > AI and tools
   tidy.py         tidying up: the plan that gives the library clean names, applied and undone
   changes.py      applying and undoing plans (tidy-ups, a converted file's replacement), journaled
   convert.py      converting one file, checked, then in its original's place
@@ -123,6 +124,7 @@ maku/
   search.py       the library searched from the title bar: series, films, episodes and videos
   player.py       playing a video inside the window: tickets, the stream, subtitles copied out
   watched.py      where each video stopped, and what's watched, for Continue watching
+  links.py        the links the owner keeps with each title, in their order
   coming.py       the shows' episodes by the day they air, for Coming up, and telling of one out
   checkup.py      the health check: every video test-played overnight, a few at a time
   web.py          asking web services for JSON: timeouts, rate limits, errors in words

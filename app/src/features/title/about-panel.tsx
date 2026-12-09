@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
   airedWords,
   ElsewhereLinks,
@@ -10,12 +10,14 @@ import {
 } from "@/components/about";
 import { Panel } from "@/components/panel";
 import type { TitleDetail } from "@/lib/engine";
+import { LinksDialog } from "./links-dialog";
 
 /** What a title is about: its synopsis, genres, studio, when it aired and how long it lasts, as
- * TMDB says, and its page there. Still airing goes without saying here: the title's header says
- * so. */
+ * TMDB says, its page there, and the links the owner keeps with it (to add to and change). Still
+ * airing goes without saying here: the title's header says so. */
 export function AboutPanel({ title }: { title: TitleDetail }) {
   const { about } = title;
+  const [editing, setEditing] = useState(false);
   const facts: [string, ReactNode][] = [
     ["Studio", about.studio],
     [
@@ -37,8 +39,21 @@ export function AboutPanel({ title }: { title: TitleDetail }) {
         )}
         <Genres genres={about.genres} />
         <Facts facts={facts} />
-        <ElsewhereLinks tmdbType={about.tmdbType} tmdbId={about.tmdbId} />
+        <ElsewhereLinks
+          tmdbType={about.tmdbType}
+          tmdbId={about.tmdbId}
+          links={about.links}
+          onEdit={() => setEditing(true)}
+          className="border-rule border-t pt-3.5"
+        />
       </div>
+      <LinksDialog
+        titleId={title.id}
+        title={title.name}
+        links={about.links}
+        open={editing}
+        onOpenChange={setEditing}
+      />
     </Panel>
   );
 }

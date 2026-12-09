@@ -8,6 +8,15 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+### Added
+- Keep your own links with a series or a film: its IMDb page, a fan wiki, a trailer. They sit
+  in its About, after its page on TMDB and in your order, and open in your browser. "Add a
+  link" (or "Edit links") gives each a name and an address; an address without https:// works
+  as it is, a link without a name is called by its site, and the export lists them all.
+- Settings has a new section, AI and tools: every AI model and tool Maku uses, what each is
+  for, who makes it, its licence and its official page, and whether it's on this PC yet. A
+  speech model can come down there before you make subtitles, or off again to free its room.
+
 ### Changed
 - The engine and the window are built with the newest versions of the libraries they use:
   FastAPI 0.166 and Uvicorn 0.56, which answer the window, Tauri 2.13, the window itself, Lucide's

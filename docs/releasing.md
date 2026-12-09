@@ -175,7 +175,10 @@ job runs the same check on every push, so a release doesn't meet it first.
 Its first page, before anything is installed, is `BEFORE-YOU-INSTALL.txt`: everything Maku
 downloads to the PC (each entry of
 [engine/src/maku/downloads.json](../engine/src/maku/downloads.json) with what it's for, its size,
-licence, address and SHA-256), then Maku's licence. `pnpm build:installer-notes`
+licence, when it comes, its address and SHA-256), then Maku's licence. Settings > AI and tools
+shows the same list (with each one's `kind`, model or tool, its `maker` where it names one, and
+its official page, `home`), and the model that comes inside Maku besides (`SHIPPED` in
+`maku/tools.py`). `pnpm build:installer-notes`
 ([scripts/installer-notes.mjs](../scripts/installer-notes.mjs)) writes it during
 `build:installer`, and NSIS shows it as its licence page (`bundle.licenseFile` in
 `tauri.bundle.conf.json`). It's plain ASCII with Windows line endings, which the script checks.

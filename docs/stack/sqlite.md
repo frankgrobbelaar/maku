@@ -63,6 +63,7 @@ changes follow from 2.
 | `artwork_files` | The poster and background pictures Maku wrote next to a title, with their size: only these, unchanged, are Maku's to take away |
 | `watched` | Where each video stopped, when it last played, and when it was watched |
 | `aired_told` | The episodes the owner was told are out today, so each is told once |
+| `title_links` | The links the owner keeps with each title, in their order: a name ('' for its site's own) and a web address, http or https |
 
 ## Backups and export
 
