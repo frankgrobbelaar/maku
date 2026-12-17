@@ -31,12 +31,12 @@ Maku uses it.
 | Biome | 2.6 | Lint and format for the UI | [react.md](stack/react.md) |
 | Tailwind CSS | 4.3 | Styling, fed by Maku's tokens and their four schemes | [tailwind.md](stack/tailwind.md) |
 | shadcn/ui, Radix | shadcn 4.21, radix-ui 1.8 | Accessible component starting points | [tailwind.md](stack/tailwind.md) |
-| Lucide | 1.89 | Icons | [tailwind.md](stack/tailwind.md) |
+| Lucide | 1.93 | Icons | [tailwind.md](stack/tailwind.md) |
 | Fontsource | 5.3 | Manrope and Geist Mono, bundled for offline use | [tailwind.md](stack/tailwind.md) |
 | Python | 3.14 | The engine's language | [python.md](stack/python.md) |
 | uv | 0.13 | Python, packages, lockfile, running tools | [python.md](stack/python.md) |
 | Ruff, Pyright | 0.17, 1.1.414 | Python lint, format and strict types | [python.md](stack/python.md) |
-| FastAPI, Uvicorn, Pydantic | 0.166, 0.56, 2.14 | The engine's local API | [fastapi.md](stack/fastapi.md) |
+| FastAPI, Uvicorn, Pydantic | 0.168, 0.58, 2.14 | The engine's local API | [fastapi.md](stack/fastapi.md) |
 | Typer | 0.29 | The engine's command line | [fastapi.md](stack/fastapi.md) |
 | SQLite | bundled with Python | Maku's one database file | [sqlite.md](stack/sqlite.md) |
 | TMDB | API v3, the owner's key | Which series or film each video is: names, episode lists, collections, artwork | [tmdb.md](stack/tmdb.md) |

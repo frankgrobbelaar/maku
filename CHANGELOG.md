@@ -8,6 +8,10 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+### Changed
+- Maku is built with the newest versions of the libraries it uses: FastAPI 0.168 and Uvicorn
+  0.58, which answer the window, and Vite 8.4.4, Lucide's icons 1.93 and React Router 8.5.4.
+
 ## 1.5.0 - 2026-12-09
 
 ### Added

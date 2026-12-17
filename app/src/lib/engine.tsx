@@ -1730,13 +1730,7 @@ export interface ConvertOptions {
 export const useConvertOptions = () => useEngineQuery<ConvertOptions>("/convert");
 
 export type JobState =
-  | "queued"
-  | "running"
-  | "replacing"
-  | "done"
-  | "failed"
-  | "skipped"
-  | "restored";
+  "queued" | "running" | "replacing" | "done" | "failed" | "skipped" | "restored";
 
 /** A file in the queue: to convert, or to have English subtitles made (`method` their quality). */
 export interface Job {
