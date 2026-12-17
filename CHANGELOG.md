@@ -8,6 +8,8 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+## 1.6.0 - 2026-12-17
+
 ### Changed
 - The Library keeps the order you pick, and so do the collections' pages: they open in it
   however you come back to them, from the nav rail, a title's page or the next time Maku starts.
