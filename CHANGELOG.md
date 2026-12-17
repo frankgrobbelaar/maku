@@ -9,6 +9,12 @@ shows these notes when it offers the update.
 ## Unreleased
 
 ### Changed
+- The Library keeps the order you pick, and so do the collections' pages: they open in it
+  however you come back to them, from the nav rail, a title's page or the next time Maku starts.
+- Going back to a page finds it as you left it while Maku is open: the Library and a
+  collection's page scrolled where they were, and a series on the season you picked, with its
+  videos where you were in them. A series you're part way through opens on the season of the
+  video you're up to, with that video in view.
 - Maku is built with the newest versions of the libraries it uses: FastAPI 0.168 and Uvicorn
   0.58, which answer the window, and Vite 8.4.4, Lucide's icons 1.93 and React Router 8.5.4.
 

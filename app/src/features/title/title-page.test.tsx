@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PlayerLayer } from "@/features/player/player";
@@ -785,6 +785,46 @@ describe("TitlePage", () => {
     expect(await screen.findByRole("list", { name: "Other files" })).toHaveTextContent(
       "Opening.mkv",
     );
+  });
+
+  it("keeps the season picked and how far its list was scrolled, going back to it", async () => {
+    const seasons = { ...HARBOUR, videos: [video(2, 1, 1, "S01E01"), video(4, 4, 1, "S04E01")] };
+    renderTitle(seasons);
+    (await screen.findByRole("radio", { name: "Season 4" })).click();
+    const list = await screen.findByRole("list", { name: "Season 4" });
+    list.scrollTop = 240;
+    fireEvent.scroll(list);
+    cleanup();
+
+    renderTitle(seasons);
+
+    expect(await screen.findByRole("radio", { name: "Season 4" })).toBeChecked();
+    expect(screen.getByRole("list", { name: "Season 4" }).scrollTop).toBe(240);
+    // Another season's list starts at its top.
+    screen.getByRole("radio", { name: "Season 1" }).click();
+    expect((await screen.findByRole("list", { name: "Season 1" })).scrollTop).toBe(0);
+  });
+
+  it("opens at the season the owner is up to, when none was picked", async () => {
+    const seasons = { ...HARBOUR, videos: [video(2, 1, 1, "S01E01"), video(4, 4, 1, "S04E01")] };
+    const next = video(4, 4, 1, "S04E01");
+    renderTitle(seasons, undefined, null, {
+      "/continue": [
+        {
+          titleId: HARBOUR.id,
+          title: HARBOUR.name,
+          kind: "series",
+          hasPoster: false,
+          playedAt: "2026-12-16T20:00:00+00:00",
+          upNext: true,
+          video: { ...next, fileId: next.id, name: null },
+          following: [],
+        },
+      ],
+    });
+
+    expect(await screen.findByRole("list", { name: "Season 4" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Season 4" })).toBeChecked();
   });
 
   it("says what each video, and the title, can be heard and read in, and what has no English", async () => {

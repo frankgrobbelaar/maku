@@ -23,6 +23,33 @@ export function SortControl(props: {
   );
 }
 
+/** The order an address asks for (`?sort=name`), when it's one of these. */
+export function asSort(value: string | null): TitleSort | null {
+  return SORTS.find((each) => each.value === value)?.value ?? null;
+}
+
+/** The lists whose order is kept: the Library's shelf, and a collection's films (one order for
+ * every collection). */
+type KeptList = "library" | "franchise";
+
+/** The order the owner last picked for a list, kept on this PC so the list opens in it however
+ * it's opened, after Maku restarts too; release date till one is picked. */
+export function keptSort(list: KeptList): TitleSort {
+  try {
+    return asSort(localStorage.getItem(`maku.sort.${list}`)) ?? "released";
+  } catch {
+    return "released"; // storage this window can't use
+  }
+}
+
+export function keepSort(list: KeptList, sort: TitleSort) {
+  try {
+    localStorage.setItem(`maku.sort.${list}`, sort);
+  } catch {
+    // not kept: the list opens by release date next time
+  }
+}
+
 /** The order in words, under a list's heading: "oldest release first". */
 export function sortWords(sort: TitleSort): string {
   switch (sort) {

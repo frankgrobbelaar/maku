@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -228,6 +228,28 @@ describe("LibraryPage", () => {
 
     (await screen.findByRole("link", { name: /The Starfall Collection/ })).click();
     expect(await screen.findByText("A collection")).toBeInTheDocument();
+  });
+
+  it("keeps the order picked, opening in it however it's opened, an address's own first", async () => {
+    const fetch = engineWith();
+    renderLibrary();
+    (await screen.findByRole("radio", { name: "Name" })).click();
+    await waitFor(() => expect(asked(fetch, "/franchises?sort=name")).toBe(true));
+    cleanup();
+
+    // Opened again without an order, as the nav rail and the breadcrumb open it: by name still.
+    renderLibrary();
+    expect(await screen.findByText(/on the shelf · by type, then name$/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Name" })).toBeChecked();
+    cleanup();
+
+    renderLibrary("/library?sort=missing");
+    expect(await screen.findByText(/on the shelf · most missing first$/)).toBeInTheDocument();
+    cleanup();
+
+    // Home's order was the address's alone: the one picked stays.
+    renderLibrary();
+    expect(await screen.findByText(/on the shelf · by type, then name$/)).toBeInTheDocument();
   });
 
   it("opens in the order its address asks for, as Home's most missing first does", async () => {

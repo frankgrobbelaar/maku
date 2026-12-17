@@ -68,11 +68,19 @@ and [../CLAUDE.md](../CLAUDE.md).
 - Home is the library in numbers, Continue watching and what needs the owner. The series and
   films are the Library's (`features/library/`, right under Home in the nav rail): the shelf, its
   search and order kept in its address (`?q=`, `?sort=`, so Home's "Most missing first" opens
-  `/library?sort=missing`), and Coming up first under the series' heading (a group's `lead`), or
-  at the top in an order that looks across types. Coming up opens at today, the last four weeks
-  to its left and all that's listed ahead to its right, each show's day saying whether the
-  library has it. A title's and a collection's pages, and what's asked of one of them, sit in the
-  Library (`LIBRARY` in `components/breadcrumb.tsx`, and `sectionOf`).
+  `/library?sort=missing`), the order picked last kept for next time too (`keptSort` and
+  `keepSort` in `components/sort-control.tsx`, as is the collections' pages', where films alone
+  show "Most missing" kept from elsewhere by release date), and Coming up first under the series'
+  heading (a group's `lead`), or at the top in an order that looks across types. Coming up opens
+  at today, the last four weeks to its left and all that's listed ahead to its right, each show's
+  day saying whether the library has it. A title's and a collection's pages, and what's asked of
+  one of them, sit in the Library (`LIBRARY` in `components/breadcrumb.tsx`, and `sectionOf`).
+- A page opens as it was left while Maku is open (`lib/kept.ts`): the shell makes `<main>` anew
+  for every address, so a page that wants its scroll back calls `useKeptScroll(view, ready)` once
+  its data is in, `view` naming what it shows (its order and search: another view starts at the
+  top). A list inside a page keeps its own (`keptListTop`, `keepListTop`), as a series' season
+  does, and the season picked is kept with it (`keptPick`, `keepPick`); with none picked, a
+  series opens on the season of the video Continue watching would play, that video in view.
 - A list that grows long has a search (`components/search-field.tsx`), shown once there's more
   than one thing in it: it narrows the list as you type, wanting every word however it's written
   (`lib/search.ts`), keeps to the page's address (`?q=`) so going back finds it, and says when

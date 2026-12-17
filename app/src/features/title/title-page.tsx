@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -29,6 +30,7 @@ import {
   type TidyResult,
   type TitleDetail,
   type TitleFile,
+  useContinue,
   useFranchiseMissing,
   useMarkWatched,
   useQueueGlance,
@@ -37,6 +39,7 @@ import {
 } from "@/lib/engine";
 import { openFolder, showInFolder, useExplorer } from "@/lib/explorer";
 import { clockLength, codecName, isEnglish, languageName, listed, size, split } from "@/lib/format";
+import { keepListTop, keepPick, keptListTop, keptPick, useKeptScroll } from "@/lib/kept";
 import { files, kindWord } from "@/lib/kinds";
 import { matches } from "@/lib/search";
 import { share } from "@/lib/share";
@@ -59,9 +62,16 @@ export function TitlePage() {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [deleted, setDeleted] = useState<TidyResult | null>(null);
   // The season whose videos show; a season's name in Seasons leads there too. A search looks
-  // through every season's.
-  const [shelf, setShelf] = useState<string | null>(null);
+  // through every season's. Picked, it's kept while Maku is open, so going back finds it.
+  const [shelf, setShelfNow] = useState<string | null>(() => keptPick(`season ${titleId}`));
+  const setShelf = (next: string) => {
+    keepPick(`season ${titleId}`, next);
+    setShelfNow(next);
+  };
   const [query, setQuery] = useAddressSearch();
+  useKeptScroll(query, title.data !== undefined);
+  // Where the owner is up to: the video Continue watching would play next.
+  const upTo = useContinue().data?.find((each) => each.titleId === titleId)?.video.fileId ?? null;
   // A video or an episode opened, to tell of it in full.
   const [opened, setOpened] = useState<Opened | null>(null);
   const { play } = usePlayer();
@@ -201,6 +211,7 @@ export function TitlePage() {
         title={found}
         shelf={shelf}
         onShelf={setShelf}
+        upTo={upTo}
         query={query}
         onQuery={setQuery}
         onPlay={playVideo}
@@ -710,9 +721,13 @@ function ReportActions({ path, text }: { path: string; text: string }) {
  * keeps to a height and scrolls in its place; a film's file stands alone. */
 function Videos(props: {
   title: TitleDetail;
-  /** The shelf picked, or none yet: then the one playing, or the first. */
+  /** The shelf picked, or none yet: then the one playing, else the one with `upTo`, or the
+   * first. */
   shelf: string | null;
   onShelf: (shelf: string) => void;
+  /** The video Continue watching would play next, which shows in its list when nothing else is
+   * kept of it. */
+  upTo: number | null;
   /** What's searched for, through every shelf: its episode's code or title, or its file's name. */
   query: string;
   onQuery: (query: string) => void;
@@ -737,7 +752,30 @@ function Videos(props: {
   const shown =
     all.find((shelf) => shelf.key === props.shelf) ??
     all.find((shelf) => shelf.videos.some((video) => video.id === playing)) ??
+    all.find((shelf) => shelf.videos.some((video) => video.id === props.upTo)) ??
     all[0];
+  // How far a season's list was scrolled is kept while Maku is open; with nothing kept, it
+  // opens at the video the owner is up to, or at its top.
+  const list = useRef<HTMLUListElement>(null);
+  const placed = useRef<string | null>(null);
+  const listKey = shown && !query ? `${title.id} ${shown.key}` : null;
+  const upToHere = shown?.videos.some((video) => video.id === props.upTo) ? props.upTo : null;
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box || listKey === null) {
+      placed.current = null; // searching: the season's list goes back to its place after
+      return;
+    }
+    const left = keptListTop(listKey);
+    if (placed.current !== listKey) {
+      // The same list shows each season picked: each starts in its own place.
+      placed.current = listKey;
+      box.scrollTop = left ?? (upToHere !== null ? rowTop(box, upToHere) : 0);
+    } else if (left === null && upToHere !== null) {
+      // Where the owner is up to came after the list, which hasn't been scrolled yet.
+      box.scrollTop = rowTop(box, upToHere);
+    }
+  }, [listKey, upToHere]);
   if (!shown) return null;
   const found = query
     ? all
@@ -899,7 +937,11 @@ function Videos(props: {
         </NoMatches>
       ) : (
         <ul
+          ref={list}
           aria-label={query ? "Videos found" : all.length > 1 ? shown.label : heading}
+          onScroll={(event) => {
+            if (listKey !== null) keepListTop(listKey, event.currentTarget.scrollTop);
+          }}
           className="-mr-2 flex max-h-120 flex-col overflow-y-auto pr-2"
         >
           {found.map((video) => (
@@ -946,6 +988,7 @@ function VideoRow(props: {
   const files = useFileActions();
   return (
     <li
+      data-file={video.id}
       className={cn(
         "grid min-h-11 items-center gap-x-3 border-rule border-b py-1 text-13 last:border-b-0",
         props.numbered
@@ -1181,6 +1224,14 @@ function followingOf(title: TitleDetail, video: TitleFile): TitleFile[] {
   const own = all.find((shelf) => shelf.videos.includes(video));
   if (!own) return [video];
   return season(own) ? all.filter(season).flatMap((shelf) => shelf.videos) : own.videos;
+}
+
+/** How far down its list a video's row is, with the row before it still in view. */
+function rowTop(box: HTMLElement, fileId: number): number {
+  const row = box.querySelector<HTMLElement>(`[data-file="${fileId}"]`);
+  if (!row) return 0;
+  const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+  return Math.max(0, top - row.offsetHeight);
 }
 
 /** One season's videos, the specials', or those of files without a season. */

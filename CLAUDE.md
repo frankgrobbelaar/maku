@@ -163,6 +163,13 @@ Everything decided so far. Don't ask again; change only with the owner.
   would be great on here to see somehow if the series has been downloaded"), missing or still to
   air; a season put out at once is one card ("5 of 8 in your library"). Titles and collections
   sit in the Library; the scan and subtitles for the whole library sit in Home.
+- **Pages as they were left** (the owner, 2026-12-17: "maintain library sort when navigating",
+  "maintain episode scroll when navigating"): the Library and the collections' pages keep the
+  order picked last, however they're opened and after a restart (an address's own order first,
+  as Home's "Most missing first"; films alone, which have no "Most missing", show by release
+  date). While Maku is open, going back to a page finds it where it was scrolled, and a series
+  on the season picked with its list where it was; with none picked, a series opens on the season
+  of the video Continue watching would play, that video in view.
 - **Links** (the owner, 2026-12-09: "the ability to add some links to the library items"): a
   title's About ends with its page on TMDB and the owner's own links after it, in their order,
   each opened in the browser; "Edit links" ("Add a link" while there are none) opens Links, a

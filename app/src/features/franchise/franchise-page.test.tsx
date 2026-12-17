@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShelfCard } from "@/components/title-card";
@@ -195,6 +195,37 @@ describe("FranchisePage", () => {
     expect(await screen.findByText("3 films · newest added first")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Most missing" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the order picked, for every collection's page", async () => {
+    const fetch = fakeEngine({
+      "/franchises/7": COLLECTION,
+      "/franchises/8": franchiseOf([ASCENT]),
+    });
+    const asked = (ending: string) =>
+      fetch.mock.calls.some(([input]) => String(input).endsWith(ending));
+    renderWithEngine(<FranchisePage />, "/franchises/7");
+    (await screen.findByRole("radio", { name: "Name" })).click();
+    await waitFor(() => expect(asked("/franchises/7?sort=name")).toBe(true));
+    cleanup();
+
+    renderWithEngine(<FranchisePage />, "/franchises/8");
+
+    expect(await screen.findByRole("radio", { name: "Name" })).toBeChecked();
+    expect(asked("/franchises/8?sort=name")).toBe(true);
+    expect(asked("/franchises/8?sort=released")).toBe(false);
+  });
+
+  it("shows films alone by release date when the order kept is most missing", async () => {
+    localStorage.setItem("maku.sort.franchise", "missing");
+    fakeEngine({ "/franchises/7": COLLECTION });
+    renderWithEngine(<FranchisePage />, "/franchises/7");
+
+    expect(await screen.findByText("3 films · oldest release first")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Release date" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "Most missing" })).not.toBeInTheDocument();
+    // The order kept stays for a collection with a series in it.
+    expect(localStorage.getItem("maku.sort.franchise")).toBe("missing");
   });
 
   it("sorts by name too, and leads to each film", async () => {

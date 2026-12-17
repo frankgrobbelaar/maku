@@ -5,7 +5,7 @@ import { EmptyState, ShelfIllustration } from "@/components/empty-state";
 import { EngineProblem } from "@/components/engine-problem";
 import { NoMatches, SearchField, useAddressSearch } from "@/components/search-field";
 import { CardsSkeleton, Loading } from "@/components/skeleton";
-import { SortControl } from "@/components/sort-control";
+import { asSort, keepSort, keptSort, SortControl } from "@/components/sort-control";
 import { ShelfCard } from "@/components/title-card";
 import {
   CardGrid,
@@ -26,18 +26,18 @@ import {
   useFranchises,
   useScan,
 } from "@/lib/engine";
+import { useKeptScroll } from "@/lib/kept";
 import { files } from "@/lib/kinds";
 import { matches } from "@/lib/search";
 import { ComingUp } from "./coming-up";
-
-const SORTS: readonly TitleSort[] = ["released", "name", "added", "missing"];
 
 /**
  * The Library: every series and film as poster cards, by type (collections, then series and films
  * on their own) and oldest release first unless the owner picks another order, and what's coming
  * up of the series under their heading. A collection of several films is one card with a page of
  * its own. The search finds a collection by its name or any of its films', and narrows Coming up
- * too; it and the order keep to the page's address, so going back finds the page as it was left.
+ * too. The order picked is kept, so the Library opens in it however it's opened, and going back
+ * to it finds it where it was scrolled.
  */
 export function LibraryPage() {
   const engine = useEngine();
@@ -47,6 +47,7 @@ export function LibraryPage() {
   const [query, setQuery] = useAddressSearch();
   const franchises = useFranchises(sort);
   const coming = useComing();
+  useKeptScroll(`${sort} ${query}`, franchises.data !== undefined && !coming.isPending);
 
   const working = engine.state !== "failed";
   const empty = folders.data?.length === 0;
@@ -178,14 +179,14 @@ function leading<T>(groups: Group<T>[], lead: ReactNode): Group<T>[] {
   return groups.map((group, index) => (index === at ? { ...group, lead } : group));
 }
 
-/** The shelf's order, kept in the page's address (`?sort=`) as its search is: going back finds it,
- * and Home's "Most missing first" opens the Library in that order. Release date, the default,
- * leaves the address as it is. */
+/** The shelf's order: the one the page's address asks for (`?sort=`, as Home's "Most missing
+ * first" opens it, and going back finds it), else the one the owner picked last, kept on this
+ * PC. Picked, it's kept, and goes in the address; release date, the default, leaves it out. */
 function useAddressSort(): [TitleSort, (sort: TitleSort) => void] {
   const [address, setAddress] = useSearchParams();
-  const asked = address.get("sort");
-  const sort = SORTS.find((each) => each === asked) ?? "released";
-  const setSort = (next: TitleSort) =>
+  const sort = asSort(address.get("sort")) ?? keptSort("library");
+  const setSort = (next: TitleSort) => {
+    keepSort("library", next);
     setAddress(
       (before) => {
         const after = new URLSearchParams(before);
@@ -195,5 +196,6 @@ function useAddressSort(): [TitleSort, (sort: TitleSort) => void] {
       },
       { replace: true },
     );
+  };
   return [sort, setSort];
 }

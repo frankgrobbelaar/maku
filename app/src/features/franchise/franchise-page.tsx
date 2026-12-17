@@ -6,7 +6,7 @@ import { EngineProblem } from "@/components/engine-problem";
 import { Poster } from "@/components/poster";
 import { NoMatches, SearchField, useAddressSearch } from "@/components/search-field";
 import { CardsSkeleton, HeaderSkeleton, ListHeadSkeleton, Loading } from "@/components/skeleton";
-import { SortControl } from "@/components/sort-control";
+import { keepSort, keptSort, SortControl } from "@/components/sort-control";
 import { StatusShape } from "@/components/status";
 import { TitleCard } from "@/components/title-card";
 import { byKind, CardGrid, groupsByType, orderWords, together } from "@/components/title-groups";
@@ -30,6 +30,7 @@ import {
   useFranchiseMissing,
   useTitleAbout,
 } from "@/lib/engine";
+import { useKeptScroll } from "@/lib/kept";
 import { kindCount, kindWord } from "@/lib/kinds";
 import { matches } from "@/lib/search";
 import { share } from "@/lib/share";
@@ -44,12 +45,17 @@ type Shelved =
  * unless the owner picks another order, each leading to its own page. "Missing films" puts in
  * among them the collection's films that the library has none of. A film alone in the library
  * has this page too, for what its collection lacks. The address keeps whether they're in
- * (`?missing`, as a film's own "Missing films" leads here) and the search, so going back to the
- * page finds it as it was left. */
+ * (`?missing`, as a film's own "Missing films" leads here) and the search, and the order picked
+ * is kept for every collection's page, so going back to the page finds it as it was left, where
+ * it was scrolled. */
 export function FranchisePage() {
   const { id } = useParams();
   const [address, setAddress] = useSearchParams();
-  const [sort, setSort] = useState<TitleSort>("released");
+  const [sort, setSortNow] = useState<TitleSort>(() => keptSort("franchise"));
+  const setSort = (next: TitleSort) => {
+    keepSort("franchise", next);
+    setSortNow(next);
+  };
   const [query, setQuery] = useAddressSearch();
   const whole = address.has("missing");
   const setWhole = (on: boolean) =>
@@ -64,6 +70,12 @@ export function FranchisePage() {
     );
   const franchise = useFranchise(Number(id), sort);
   const missing = useFranchiseMissing(Number(id));
+  // Films alone have no "Most missing", kept from a collection with a series in it: they show by
+  // release date, the order kept as it was for the next one.
+  if (sort === "missing" && franchise.data?.titles.every((title) => title.kind !== "series")) {
+    setSortNow("released");
+  }
+  useKeptScroll(`${sort} ${query} ${whole}`, franchise.data !== undefined && !missing.isPending);
   // A film the library lacks, opened to say what TMDB knows of it.
   const [opened, setOpened] = useState<MissingTitle | null>(null);
 
