@@ -34,7 +34,7 @@ const FFMPEG: Tool = {
   name: "ffmpeg",
   version: "9.0.2",
   purpose: "Reads what each video holds, and converts it.",
-  licence: "LGPL-2.1-or-later",
+  licence: "LGPL-3.0-or-later",
   size: 76_972_461,
   when: "setup",
   state: "missing",

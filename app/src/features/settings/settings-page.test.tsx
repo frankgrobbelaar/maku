@@ -82,7 +82,7 @@ const USED: UsedTool[] = [
     name: "ffmpeg",
     version: "9.0.2",
     purpose: "Reads what each video holds, plays it, and converts it.",
-    licence: "LGPL-2.1-or-later",
+    licence: "LGPL-3.0-or-later",
     maker: "",
     home: "https://ffmpeg.org",
     kind: "tool",
@@ -848,7 +848,7 @@ describe("SettingsPage", () => {
     expect(within(detector).queryByRole("button", { name: /Download|Remove/ })).toBeNull();
 
     const tools = screen.getByRole("region", { name: "Tools" });
-    expect(tools).toHaveTextContent("Came down the first time Maku started · LGPL-2.1-or-later");
+    expect(tools).toHaveTextContent("Came down the first time Maku started · LGPL-3.0-or-later");
     expect(tools).toHaveTextContent("Part of Windows · Microsoft's WebView2 Runtime terms");
     expect(tools).not.toHaveTextContent("current");
 

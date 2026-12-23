@@ -21,7 +21,7 @@
       "kind": "tool",
       "version": "9.0.2",
       "purpose": "Reads what each video holds (its picture, sound and subtitles), plays it in Maku's player, makes its stills, and converts it to your standard on the graphics card.",
-      "licence": "LGPL-2.1-or-later",
+      "licence": "LGPL-3.0-or-later",
       "home": "https://ffmpeg.org",
       "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n9.0.2-17-g2a571b6068-win64-lgpl-shared-9.0.zip",
       "size": 76972461,

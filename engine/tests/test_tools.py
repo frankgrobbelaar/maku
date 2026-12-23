@@ -97,7 +97,7 @@ def test_ffmpeg_is_pinned_to_one_build_that_stays_online():
     assert ffmpeg.url is not None
     assert "/autobuild-" in ffmpeg.url
     assert "latest" not in ffmpeg.url
-    assert ffmpeg.licence == "LGPL-2.1-or-later"
+    assert ffmpeg.licence == "LGPL-3.0-or-later"
 
 
 def test_only_makus_own_downloads_are_offered_by_the_engine(paths: DataPaths):

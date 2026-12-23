@@ -8,6 +8,10 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+### Fixed
+- Setup, Settings and the installer give ffmpeg's licence as its build has it: LGPL 3.0 or
+  later, not 2.1.
+
 ## 1.6.0 - 2026-12-17
 
 ### Changed

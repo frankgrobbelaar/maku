@@ -48,7 +48,7 @@ def test_the_tools_say_what_they_are_and_that_ffmpeg_is_still_to_fetch(api: Test
             "Reads what each video holds (its picture, sound and subtitles), plays it in Maku's "
             "player, makes its stills, and converts it to your standard on the graphics card."
         ),
-        "licence": "LGPL-2.1-or-later",
+        "licence": "LGPL-3.0-or-later",
         "size": len(BUILD),
         "when": "setup",
         "state": "missing",
@@ -99,7 +99,7 @@ def test_everything_maku_uses_is_listed_with_its_page_and_where_it_comes_from(pa
         "name": "ffmpeg",
         "version": "9.0.2",
         "purpose": "",
-        "licence": "LGPL-2.1-or-later",
+        "licence": "LGPL-3.0-or-later",
         "maker": "",
         "home": "https://ffmpeg.org",
         "kind": "tool",
