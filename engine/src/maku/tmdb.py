@@ -129,6 +129,12 @@ class Tmdb:
             )
         return catalog.show(merged)
 
+    def season_names(self, show_id: int) -> dict[int, str]:
+        """What a show's seasons are called, by number ("Season 1" where TMDB has no name for
+        one), or nothing if the show is gone. The show's details say (see `details`)."""
+        details = self.details("tv", show_id)
+        return catalog.season_names(details) if details is not None else {}
+
     def film(self, movie_id: int) -> Film | None:
         try:
             return catalog.film(self._get(f"/movie/{movie_id}"))

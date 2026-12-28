@@ -1,6 +1,7 @@
 """Where a file sits in a TMDB show: numbered by season, counted straight through, a daily show's
-by the day it aired, or a special by its name or the day its own entry began."""
+by the day it aired, or a special by its name or the day a film of it came out."""
 
+from collections.abc import Collection
 from dataclasses import replace
 from datetime import date
 from pathlib import PureWindowsPath
@@ -8,19 +9,21 @@ from typing import cast
 
 import pytest
 
-from maku.core.catalog import Entry, Show, TitleKind, show, show_entry
+from maku.core.catalog import Entry, Show, TitleKind, season_names, show, show_entry
 from maku.core.identify import FileFacts
 from maku.core.names import Kind, ParsedName, parse_name
 from maku.core.placing import (
     How,
     Placement,
+    as_numbered,
+    counted_on,
+    goes_on_from,
     in_season,
-    lists_special,
-    named_special,
     numbered_through,
     place,
+    run_on,
 )
-from tests.services import HARBOUR, ORCHARD
+from tests.services import HARBOUR, MARKET_STREET, ORCHARD
 from tests.tmdb_data import tv_details
 
 
@@ -37,15 +40,15 @@ def whole(details: dict[str, object]) -> Entry:
     return entry
 
 
-def entry_for(name: str, start: date, episodes: int) -> Entry:
-    """A special's own entry, as a film: the day it first aired and how many episodes it has say
-    which of the show's specials it is."""
+def film_of(name: str, start: date) -> Entry:
+    """A special TMDB has as a film too: its names and the day it came out say which of the
+    show's specials it is."""
     return Entry(
         id=0,
         title=name,
         titles=(name,),
         kind=TitleKind.MOVIE,
-        episodes=episodes,
+        episodes=1,
         minutes=None,
         start=start,
         end=None,
@@ -61,6 +64,10 @@ LINE = tmdb_show(HARBOUR)
 # Glass Orchard: two seasons, no specials.
 ORCHARD_SHOW = tmdb_show(ORCHARD)
 
+# Market Street: five seasons with names of their own, 82, 36, 41, 52 and 65 episodes.
+MARKET = tmdb_show(MARKET_STREET)
+MARKET_SEASONS = season_names(MARKET_STREET)
+
 # Coldwater Bay with its specials in season 0: the first aired the day the show began, the
 # second on 26 June 2016, the third years on.
 COLDWATER_DETAILS = tv_details(
@@ -72,7 +79,7 @@ COLDWATER_DETAILS = tv_details(
     special_dates=(date(2016, 1, 10), date(2016, 6, 26), date(2022, 12, 21)),
 )
 COLDWATER = tmdb_show(COLDWATER_DETAILS)
-SUMMER_SPECIAL = entry_for("Coldwater Bay: Summer Special", date(2016, 6, 26), 1)
+SUMMER_SPECIAL = film_of("Coldwater Bay: Summer Special", date(2016, 6, 26))
 
 
 def placed(path: str, where: Show, entry: Entry | None = None) -> Placement | None:
@@ -180,6 +187,11 @@ def test_a_daily_shows_episode_goes_by_the_day_it_aired():
     assert place(aired_on(date(2021, 4, 12)), LINE) == Placement(2, 2, None, How.BY_DATE)
 
 
+def test_a_day_no_episode_aired_is_the_special_of_that_day():
+    # The Christmas special aired on 24 December 2021, between two seasons.
+    assert place(aired_on(date(2021, 12, 24)), LINE) == Placement(0, 1, None, How.BY_DATE)
+
+
 def test_a_day_no_episode_or_two_aired_places_nothing():
     double_bill = tmdb_show(
         tv_details(
@@ -230,8 +242,8 @@ def test_films_and_extras_arent_episodes():
     assert placed(extra, COLDWATER) is None
 
 
-def test_a_special_named_the_plex_way_keeps_its_number_whatever_its_entry():
-    # The entry first aired on 26 June 2016, TMDB's S00E02; the file says S00E03.
+def test_a_special_with_its_code_keeps_its_number_whatever_its_entry():
+    # The film came out on 26 June 2016, TMDB's S00E02; the file says S00E03.
     found = placed(
         "D:/Videos/Coldwater Bay (2016)/Specials/Coldwater Bay (2016) - S00E03.mkv",
         COLDWATER,
@@ -254,6 +266,14 @@ NAMED_DETAILS = tv_details(
     (12,),
     first_aired=date(2016, 1, 10),
     specials=6,
+    special_dates=[
+        date(2016, 10, 17),
+        date(2017, 7, 17),
+        date(2018, 2, 24),
+        date(2017, 8, 6),
+        date(2017, 8, 7),
+        date(2021, 12, 17),
+    ],
     titles={
         (0, 1): "Marta - The Keeper of the Light",
         (0, 2): "Summer Holiday Special",
@@ -295,7 +315,7 @@ def test_a_special_whose_name_fits_none_of_the_shows_well_isnt_placed(name: str)
     assert placed(rf"{SPECIALS}\{name}", NAMED, whole(NAMED_DETAILS)) is None
 
 
-def test_an_entry_found_by_a_specials_own_name_goes_by_its_names_among_the_shows():
+def test_a_film_of_a_special_goes_by_its_names_among_the_shows():
     names = ("Coldwater Bay: Gather Round! Marta's World", "La Baie Froide : Le Monde de Marta")
     show_ = tmdb_show(
         tv_details(
@@ -312,12 +332,15 @@ def test_an_entry_found_by_a_specials_own_name_goes_by_its_names_among_the_shows
         )
     )
 
-    assert named_special(names, show_) == Placement(0, 3, None, How.BY_NAME)
-    assert named_special(("Coldwater Bay: Something Else",), show_) is None
+    marta = replace(film_of(names[0], date(2024, 5, 1)), titles=names)
+    another = film_of("Coldwater Bay: Something Else", date(2024, 5, 1))
+
+    assert place(ParsedName(Kind.SPECIAL), show_, marta) == Placement(0, 3, None, How.BY_NAME)
+    assert place(ParsedName(Kind.SPECIAL), show_, another) is None
 
 
 def test_a_one_off_special_is_the_one_from_its_day_whatever_the_release_numbers_it():
-    legacy = entry_for("Coldwater Bay: A Keeper's Legacy", date(2016, 6, 26), 1)
+    legacy = film_of("Coldwater Bay: A Keeper's Legacy", date(2016, 6, 26))
 
     found = placed(
         rf"{SPECIALS}\Coldwater Bay - Special 05 (Reunion) - A Keeper's Legacy.mkv",
@@ -328,10 +351,79 @@ def test_a_one_off_special_is_the_one_from_its_day_whatever_the_release_numbers_
     assert found == Placement(0, 2, None, How.BY_DATE)
 
 
-def test_a_show_lists_a_special_by_the_day_it_first_aired():
-    assert lists_special(COLDWATER, date(2016, 6, 27))  # a day out, as listings are
-    assert not lists_special(COLDWATER, date(2016, 7, 10))
-    assert not lists_special(ORCHARD_SHOW, date(2012, 1, 10))  # no specials at all
+def test_a_film_of_a_special_may_have_come_out_a_day_from_it():
+    a_day_out = film_of("Coldwater Bay: A Keeper's Legacy", date(2016, 6, 27))
+    weeks_out = film_of("Coldwater Bay: A Keeper's Legacy", date(2016, 7, 10))
+
+    assert place(ParsedName(Kind.SPECIAL), COLDWATER, a_day_out) == Placement(
+        0, 2, None, How.BY_DATE
+    )
+    assert place(ParsedName(Kind.SPECIAL), COLDWATER, weeks_out) is None
+
+
+# Quiet Hours with a story of its specials in three parts, two of one name, and one whole.
+CROSSINGS = tmdb_show(
+    tv_details(
+        4103,
+        "Quiet Hours",
+        (6,),
+        first_aired=date(2015, 9, 1),
+        specials=6,
+        special_dates=(
+            date(2017, 12, 30),
+            date(2017, 12, 30),
+            date(2017, 12, 30),
+            date(2018, 10, 3),
+            date(2019, 11, 6),
+            date(2016, 12, 30),
+        ),
+        titles={
+            (0, 1): "The Long Crossing (1)",
+            (0, 2): "The Long Crossing (2)",
+            (0, 3): "The Long Crossing (3)",
+            (0, 4): "Night Shift Special I",
+            (0, 5): "Night Shift Special II",
+            (0, 6): "The Night Train",
+        },
+        minutes=30,
+    )
+)
+
+
+@pytest.mark.parametrize(
+    ("name", "first", "last"),
+    [
+        ("S00E04-E05", 4, 5),
+        ("S00E04-E09", 4, None),  # past the list's last: as far as it's sure
+        ("S00E06", 6, None),
+    ],
+)
+def test_several_specials_in_one_file_are_all_of_them(name: str, first: int, last: int | None):
+    found = placed(rf"D:\Videos\Quiet Hours\Specials\Quiet Hours - {name}.mkv", CROSSINGS)
+
+    assert found == Placement(0, first, last, How.NUMBERED)
+
+
+@pytest.mark.parametrize(
+    ("name", "minutes", "expected"),
+    [
+        ("Quiet Hours - The Long Crossing", 90, (1, 3)),  # all of it
+        ("Quiet Hours - The Long Crossing", 31, None),  # one of its parts, which it doesn't say
+        ("Quiet Hours - The Long Crossing", None, (1, 3)),
+        ("Quiet Hours - The Long Crossing - Part 2", 30, (2, None)),
+        ("Quiet Hours - The Long Crossing CD3", 30, (3, None)),
+        ("Quiet Hours - The Long Crossing - Part 4", 30, None),
+    ],
+)
+def test_a_story_the_list_has_in_parts_is_the_part_or_all_of_them(
+    name: str, minutes: float | None, expected: tuple[int, int | None] | None
+):
+    crossing = film_of("Quiet Hours: The Long Crossing", date(2017, 12, 30))
+    parsed = parse_name(PureWindowsPath(rf"D:\Videos\Quiet Hours\Specials\{name}.mkv"))
+
+    found = place(replace(parsed, kind=Kind.SPECIAL), CROSSINGS, crossing, minutes)
+
+    assert (found and (found.episode, found.last)) == expected
 
 
 # Ember Court's first three seasons as TMDB has them, for a release's own pack.
@@ -397,6 +489,38 @@ def test_a_name_that_says_its_season_goes_by_it():
     assert numbered_through(files, EMBER) == set()
 
 
+@pytest.mark.parametrize(
+    ("path", "minutes", "where"),
+    [
+        (r"D:\Videos\Market Street\Market Street - 02.mkv", 81, None),  # a film's length
+        (r"D:\Videos\Market Street\Market Street - 02.mkv", 24, (1, 2)),
+        (r"D:\Videos\Market Street\Market Street - 02.mkv", 48, (1, 2)),  # of double length
+        (r"D:\Videos\Market Street\Market Street - 02.mkv", None, (1, 2)),
+        (r"D:\Videos\Market Street\Market Street - 01-04.mkv", 96, (1, 1)),  # four of them
+        (r"D:\Videos\Market Street\Market Street - S01E02.mkv", 81, (1, 2)),  # its code says so
+        (r"D:\Videos\Market Street\Season 1\02.mkv", 81, (1, 2)),  # and its folder
+    ],
+)
+def test_a_number_alone_makes_no_episode_of_a_file_as_long_as_a_film(
+    path: str, minutes: float | None, where: tuple[int, int] | None
+):
+    found = place(parse_name(PureWindowsPath(path)), MARKET, None, minutes)
+
+    assert (found and (found.season, found.episode)) == where
+
+
+def test_an_episode_listed_as_long_as_a_film_can_be_one():
+    long = tuple(replace(e, minutes=70 if e.number == 1 else 24) for e in COLDWATER.episodes)
+    coast = replace(COLDWATER, episodes=long)
+
+    first = place(parse_name(PureWindowsPath(r"D:\Videos\Coldwater Bay - 01.mkv")), coast, None, 70)
+    second = place(
+        parse_name(PureWindowsPath(r"D:\Videos\Coldwater Bay - 02.mkv")), coast, None, 70
+    )
+
+    assert (first is not None, second) == (True, None)
+
+
 def given(path: str, season: int) -> Placement | None:
     """Where a file goes in The Harbour Line when the owner says which season it is."""
     return in_season(parse_name(PureWindowsPath(path)), LINE, season)
@@ -429,3 +553,201 @@ def test_two_episodes_in_one_file_stay_in_the_season_given():
     assert given(r"D:\Videos\The Harbour Line - 10-11.mkv", 2) == Placement(
         2, 10, None, How.NUMBERED
     )
+
+
+@pytest.mark.parametrize(
+    ("numbers", "season", "goes_on"),
+    [
+        (range(1, 159), 3, True),  # seasons 3, 4 and 5, of 41, 52 and 65, as one series
+        ([38, 60], 3, True),  # a few of those
+        (range(1, 42), 3, False),  # the season's own
+        (range(1, 44), 3, False),  # lists differ by an episode or two
+        ([55, 60], 3, False),  # nothing says from where they count
+        (range(1, 160), 3, False),  # more than the show has from there
+        (range(119, 200), 3, False),  # the show's own count
+        (range(80, 130), 2, False),  # and a release's, three behind it
+        (range(1, 100), 1, False),  # from its first season that's the show's count
+    ],
+)
+def test_numbers_that_go_on_from_a_seasons_first_into_the_next(
+    numbers: Collection[int], season: int, *, goes_on: bool
+):
+    assert goes_on_from(numbers, MARKET, season) is goes_on
+
+
+def test_an_episode_whose_number_goes_on_from_its_seasons_first():
+    def at(name: str) -> Placement | None:
+        parsed = parse_name(PureWindowsPath(rf"D:\Videos\Market Street\Northern\{name}.mkv"))
+        return place(replace(parsed, folder_season=3, goes_on=True), MARKET)
+
+    assert at("41") == Placement(3, 41, None, How.STRAIGHT)
+    assert at("42") == Placement(4, 1, None, How.STRAIGHT)
+    assert at("94-95") == Placement(5, 1, 2, How.STRAIGHT)
+    assert at("159") is None
+
+
+def test_files_the_owner_says_are_of_a_season_are_read_one_way():
+    def at(number: int, *others: int) -> Placement | None:
+        path = PureWindowsPath(rf"D:\Videos\Market Street\Northern\{number}.mkv")
+        return in_season(parse_name(path), MARKET, 3, {number, *others})
+
+    assert at(119) == Placement(3, 1, None, How.STRAIGHT)  # counted through the show
+    assert at(119, 1, 158) == Placement(5, 26, None, How.STRAIGHT)  # from its first on
+    assert at(41, 1, 159) == Placement(3, 41, None, How.NUMBERED)
+    assert at(159, 1, 41) is None  # more than there are from there on, and no copy of its 41st
+
+
+def in_folder(folder: str, *numbers: int, name: str = "{n}") -> list[FileFacts]:
+    """Files of Market Street in one folder, each with its number as its id."""
+    paths = [(n, PureWindowsPath(rf"D:\Videos\{folder}\{name.format(n=n)}.avi")) for n in numbers]
+    return [FileFacts(n, path, parse_name(path), 24.0) for n, path in paths]
+
+
+def test_a_season_folders_numbers_can_give_the_season_too():
+    read = as_numbered(in_folder(r"Market Street\Season 2", 201, 202, 236), MARKET)
+
+    found = {n: place(parsed, MARKET) for n, parsed in read.items()}
+    assert found == {
+        201: Placement(2, 1, None, How.NUMBERED),
+        202: Placement(2, 2, None, How.NUMBERED),
+        236: Placement(2, 36, None, How.NUMBERED),
+    }
+
+
+@pytest.mark.parametrize(
+    "numbers",
+    [
+        (201, 237),  # its season 2 has 36
+        (99, 100, 201),  # numbered on through a pack of every season
+    ],
+)
+def test_numbers_that_dont_all_fit_the_season_are_no_season_and_episode_in_one(
+    numbers: tuple[int, ...],
+):
+    read = as_numbered(in_folder(r"Market Street\Season 2", *numbers), MARKET)
+
+    assert all(parsed.season is None for parsed in read.values())
+
+
+def test_a_season_whose_own_episodes_are_past_a_hundred_counts_through_the_show():
+    # Season 3 holds the show's 119th to 159th.
+    read = as_numbered(in_folder(r"Market Street\Season 3", *range(119, 160)), MARKET)
+
+    assert place(read[119], MARKET) == Placement(3, 1, None, How.STRAIGHT)
+
+
+def test_without_a_seasons_folder_the_numbers_of_several_seasons_tell():
+    name = "Market Street {n}"
+    several = in_folder("Market Street", 101, 102, 103, 201, 202, 203, name=name)
+    two = in_folder("Market Street", 101, 201, name=name)
+
+    read = as_numbered(several, MARKET)
+
+    assert place(read[203], MARKET) == Placement(2, 3, None, How.NUMBERED)
+    assert as_numbered(two, MARKET) == {}  # they may be the show's 101st and 201st
+
+
+def test_a_number_far_past_the_shows_last_gives_its_season_too():
+    def at(number: int) -> Placement | None:
+        [file] = in_folder("Downloads", number, name="glass.orchard.{n}.hdtv.xvid-lol")
+        return place(as_numbered([file], ORCHARD_SHOW).get(number, file.parsed), ORCHARD_SHOW)
+
+    assert at(205) == Placement(2, 5, None, How.NUMBERED)
+    assert at(214) is None  # its season 2 has 13
+    assert at(26) is None  # it has 25
+
+
+def parts(*folders: tuple[str, range]) -> dict[int, FileFacts]:
+    """Files of a show in folders of its parts, by the number they're given here."""
+    paths = [
+        PureWindowsPath(rf"D:\Videos\Market Street\{folder}\{n:02} - Title.mkv")
+        for folder, numbers in folders
+        for n in numbers
+    ]
+    return {at: FileFacts(at, path, parse_name(path), 24.0) for at, path in enumerate(paths)}
+
+
+@pytest.mark.parametrize(
+    "folders",
+    [
+        [("Southside", range(1, 83)), ("Outer Isles", range(83, 119))],
+        [("Southside", range(1, 13)), ("Eastside", range(13, 25))],  # each on from the one before
+        [("Southside", range(1, 4)), ("Eastside", range(277, 280))],
+        [("Northern", range(125, 127))],  # its seasons' episodes, and more than they are
+        [("Eastside", range(277, 280))],  # past as many as most parts have
+    ],
+)
+def test_parts_whose_numbers_count_through_the_show(folders: list[tuple[str, range]]):
+    files = parts(*folders)
+
+    assert counted_on(files.values(), MARKET, MARKET_SEASONS) == set(files)
+
+
+@pytest.mark.parametrize(
+    "folders",
+    [
+        [("Southside", range(1, 4)), ("Northern", range(1, 4))],
+        [("Northern", range(5, 6))],  # a few of a part's say as little as all of them
+        [("Southside", range(1, 4)), ("Eastside", range(5, 9))],
+        [("Northern", range(60, 62))],  # its two seasons' sixtieth: the show's is First Light's
+        [("Northern", range(1, 159))],  # three seasons, and it's called as two of them
+    ],
+)
+def test_parts_whose_numbers_may_count_from_one_dont(folders: list[tuple[str, range]]):
+    files = parts(*folders)
+
+    assert counted_on(files.values(), MARKET, MARKET_SEASONS) == set()
+
+
+def test_the_first_part_in_a_list_counts_from_the_shows_first():
+    files = parts(("01 - Southside", range(1, 3)), ("02 - Northern", range(1, 3)))
+
+    assert counted_on(files.values(), MARKET, MARKET_SEASONS) == {0, 1}
+
+
+def test_a_show_of_one_season_is_counted_through_when_its_parts_numbers_are_apart():
+    files = parts(("The Beginning", range(1, 4)), ("The End", range(10, 12)))
+
+    assert counted_on(files.values(), COLDWATER, {}) == set(files)
+
+
+def test_folders_whose_numbers_run_on_from_one_to_the_next():
+    on = parts(("Southside", range(1, 5)), ("Eastside", range(5, 9)))
+    again = parts(("Southside", range(1, 5)), ("Eastside", range(1, 5)))
+
+    assert run_on(on.values()) == set(on)
+    assert run_on(again.values()) == set()
+
+
+@pytest.mark.parametrize(("year", "at"), [(2015, 1), (2017, None)])
+def test_a_shows_only_special_is_one_of_its_year(year: int, at: int | None):
+    show_ = tmdb_show(
+        tv_details(
+            4103,
+            "Quiet Hours",
+            (6,),
+            first_aired=date(2015, 9, 1),
+            specials=1,
+            special_dates=[date(2015, 12, 24)],
+        )
+    )
+
+    found = placed(rf"D:\Videos\Quiet Hours\Specials\{year}.mkv", show_)
+
+    assert found == (Placement(0, at, None, How.NUMBERED) if at else None)
+
+
+@pytest.mark.parametrize("name", ["Commentary 2", "Credits 02", "Christmas Special 2"])
+def test_a_number_that_ends_a_specials_own_name_isnt_the_shows(name: str):
+    assert placed(rf"D:\Videos\Coldwater Bay\Specials\{name}.mkv", COLDWATER) is None
+
+
+@pytest.mark.parametrize(
+    "name", ["The Bay Patrol Special 2", "The Bay Patrol 2", "Special 2", "02"]
+)
+def test_one_after_any_of_the_shows_names_is(name: str):
+    entry = replace(whole(COLDWATER_DETAILS), titles=("Coldwater Bay", "The Bay Patrol"))
+
+    found = placed(rf"D:\Videos\Coldwater Bay\Specials\{name}.mkv", COLDWATER, entry)
+
+    assert found == Placement(0, 2, None, How.NUMBERED)

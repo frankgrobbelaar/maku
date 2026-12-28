@@ -35,7 +35,6 @@ from maku.core.languages import beside_language
 from maku.core.library import QUARANTINE_FOLDER
 from maku.core.media import MediaInfo, media_from_ffprobe
 from maku.core.merge import borrowed, shared_sound
-from maku.core.names import film_part
 from maku.core.plan import (
     KEPT_BOTH,
     Change,
@@ -53,6 +52,7 @@ from maku.core.plan import (
 from maku.core.report import GAP_ANALYSIS_FILE
 from maku.preferences import names_kept
 from maku.reports import write_reports
+from maku.titles import is_film, pieces, story_of
 
 type Category = Literal["rename", "mixed", "duplicate"]
 
@@ -498,22 +498,20 @@ def undo(conn: sqlite3.Connection, plan_id: int, *, now: datetime) -> Tidied:
 
 def _videos(conn: sqlite3.Connection) -> tuple[list[_Video], list[tuple[Path, str]]]:
     """Every identified video with what it is, and the ones Maku can't file, with why."""
-    names: dict[tuple[int, int, int], str] = {
-        (row["title_id"], row["season"], row["number"]): row["name"]
-        for row in conn.execute("SELECT * FROM episodes WHERE name IS NOT NULL")
-        if not _PLACEHOLDER.match(row["name"])
-    }
     rows = conn.execute(
         f"""SELECT f.id, f.path, f.probe, f.problem, f.season, f.episode, f.episode_end,
-                  t.id AS title_id, t.name, t.year, t.kind, t.tmdb_type, d.path AS root,
+                  t.id AS title_id, t.name, t.year, t.kind, t.tmdb_type, t.minutes,
+                  e.name AS episode_name, e.minutes AS episode_minutes, d.path AS root,
                   {_BUSY} AS busy
            FROM files AS f
            JOIN titles AS t ON t.id = f.title_id
            JOIN folders AS d ON d.id = f.folder_id
+           LEFT JOIN episodes AS e
+             ON e.title_id = f.title_id AND e.season = f.season AND e.number = f.episode
            WHERE f.gone_at IS NULL AND f.matched = 'sure'
            ORDER BY f.path"""  # noqa: S608 - only Maku's own SQL goes in
     ).fetchall()
-    parted = _films_in_parts(rows)
+    parts = pieces(conn)
     # Copies whose English waits to go into the one kept: they stay till it's in.
     giving = {
         row[0]
@@ -533,7 +531,7 @@ def _videos(conn: sqlite3.Connection) -> tuple[list[_Video], list[tuple[Path, st
         if not connected[row["root"]]:
             skipped.append((Path(row["path"]), "Its library folder isn't connected"))
             continue
-        identity = _identity(row, names, parted)
+        identity = _identity(row, parts.get(row["id"]))
         if row["id"] in giving:
             skipped.append((Path(row["path"]), "Its English goes into the copy kept first"))
             continue
@@ -563,6 +561,7 @@ def _videos(conn: sqlite3.Connection) -> tuple[list[_Video], list[tuple[Path, st
             identity,
             sidecars_of(path, listings[folder]),
             root=PureWindowsPath(row["root"]),
+            story=story_of(row),
         )
         videos.append(_Video(row["id"], row["title_id"], row["name"], placed))
     # Copies of a video being converted wait for it: its result may take the name they'd be
@@ -576,41 +575,22 @@ def _videos(conn: sqlite3.Connection) -> tuple[list[_Video], list[tuple[Path, st
     return [video for video in videos if video.id not in held], skipped
 
 
-def _identity(
-    row: sqlite3.Row, names: dict[tuple[int, int, int], str], parted: set[int]
-) -> Identity | None:
-    if _is_movie(row):
-        part = _part(row) if row["title_id"] in parted else None
+def _identity(row: sqlite3.Row, part: int | None) -> Identity | None:
+    if is_film(row):
         return MovieOf(row["name"], row["year"], part=part, title_id=row["title_id"])
     if row["season"] is None or row["episode"] is None:
         return None  # a special or extra Maku couldn't number
+    named = row["episode_name"] and not _PLACEHOLDER.match(row["episode_name"])
     return EpisodeOf(
         row["name"],
         row["year"],
         season=row["season"],
         episode=row["episode"],
         last_episode=row["episode_end"],
-        title=names.get((row["title_id"], row["season"], row["episode"])),
+        title=row["episode_name"] if named else None,
+        part=part,
         title_id=row["title_id"],
     )
-
-
-def _is_movie(row: sqlite3.Row) -> bool:
-    return row["kind"] == "movie" or row["tmdb_type"] == "movie"
-
-
-def _part(row: sqlite3.Row) -> int | None:
-    return film_part(PureWindowsPath(row["path"]).stem)
-
-
-def _films_in_parts(rows: Iterable[sqlite3.Row]) -> set[int]:
-    """The films whose files are its parts (CD1, CD2): two part numbers at least. One file named
-    "Part 2" is a whole film, named so."""
-    parts: dict[int, set[int]] = {}
-    for row in rows:
-        if _is_movie(row) and (part := _part(row)) is not None:
-            parts.setdefault(row["title_id"], set()).add(part)
-    return {title for title, numbers in parts.items() if len(numbers) > 1}
 
 
 def _mixed_folders(conn: sqlite3.Connection) -> set[str]:

@@ -95,6 +95,24 @@ def test_a_show_tmdb_no_longer_has_is_none():
     assert Tmdb(TOKEN, web).film(1) is None
 
 
+def test_a_shows_seasons_go_by_their_names():
+    details = tv_details(
+        4110,
+        "Market Street",
+        (82, 36),
+        first_aired=date(1997, 4, 1),
+        season_names={1: "First Light"},
+    )
+    web = FakeWeb({f"GET {API}/tv/4110": details})
+
+    assert Tmdb(TOKEN, web).season_names(4110) == {1: "First Light", 2: "Season 2"}
+    assert len(web.asked) == 1  # one answer has them all, without their episodes
+
+
+def test_a_show_tmdb_no_longer_has_names_no_seasons():
+    assert Tmdb(TOKEN, FakeWeb()).season_names(1) == {}
+
+
 def test_a_film():
     web = FakeWeb({f"GET {API}/movie/7103": ASCENT})
 

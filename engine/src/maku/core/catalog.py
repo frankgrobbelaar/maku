@@ -330,6 +330,16 @@ def season_numbers(details: Json) -> list[int]:
     return sorted({n for s in seasons if (n := fields.whole(s, "season_number")) is not None})
 
 
+def season_names(details: Json) -> dict[int, str]:
+    """What a TMDB show calls its seasons, by number, from /tv/{id} alone."""
+    return {
+        number: name
+        for season in fields.mappings(details, "seasons")
+        if (number := fields.whole(season, "season_number")) is not None
+        and (name := fields.text(season, "name"))
+    }
+
+
 def film(details: Json) -> Film | None:
     """A TMDB film from /movie/{id}."""
     number = fields.whole(details, "id")

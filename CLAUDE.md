@@ -140,9 +140,14 @@ Everything decided so far. Don't ask again; change only with the owner.
 - Names are read as releases write them: scene names end their title at the episode code, the
   year or the release's words ("The.Harbour.Line.S02E03.1080p.WEB-DL", "Starfall.2008.EXTENDED",
   "glass.orchard.s01e05e06"); season folders, specials (season 0), absolute numbers, daily
-  shows' days ("2021.04.12"), films in parts (CD1) and samples (extras) are understood. The year
-  in a name groups a film or a series apart from its remake (and is searched with), and a name
-  tagged with TMDB's id (`{tmdb-12345}`) is that title. An episode the show's list doesn't have
+  shows' days ("2021.04.12"), films in parts (CD1) and samples (extras) are understood. A long
+  show's seasons are found by their own names too, and its episodes and specials by their own
+  titles, which count over a release's numbers; a special can be one of several in a file, or
+  come in several files, which are its parts and never copies (the owner, 2026-12-28: "not all
+  movies & series picked up", "specials - etither single or multiple files"). A wrong sure match
+  is worse than a question: what the names can't tell waits. The year in a name groups a film or a
+  series apart from its remake (and is searched with), and a name tagged with TMDB's id
+  (`{tmdb-12345}`) is that title. An episode the show's list doesn't have
   yet waits, once Maku has asked TMDB again, and is never counted into an earlier season; a film
   another of its name fits as well waits too. What Maku isn't sure of waits on **"Which title is
   this?"**, with its guesses; a video that is neither is "set aside". The owner's choices are
@@ -247,8 +252,10 @@ Everything decided so far. Don't ask again; change only with the owner.
   (`maku/core/names.py`); TMDB's search finds shows and films (`maku/catalog.py`, the kind the
   files look like first), each with its other names and, for a film, its collection; scoring in
   `maku/core/identify.py` (name, year, kind, episodes, length); placing in TMDB's seasons in
-  `maku/core/placing.py`. An entry is a TMDB show (its id) or film (its id negated). Answers are
-  kept a week. See docs/stack/tmdb.md and docs/stack/anitopy.md.
+  `maku/core/placing.py`, by the seasons' names in `seasons.py` and the episodes' own titles in
+  `own_titles.py`; an episode's files that are its parts in `pieces.py`. An entry is a TMDB show
+  (its id) or film (its id negated). Answers are kept a week. See docs/stack/tmdb.md and
+  docs/stack/anitopy.md.
 - Conversion: ffmpeg decodes (deinterlacing detected with idet), scales down when needed and
   encodes HEVC 10-bit on the card; Maku's own mux keeps the sound, subtitles, fonts and chapters
   and tags the result. No AI upscaling.

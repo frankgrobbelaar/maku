@@ -29,6 +29,7 @@ class Video:
     season: int | None  # 0 for a special, None for a file without one
     episode: int | None
     path: str
+    piece: int | None = None  # of an episode in several files: "Part 2" plays after "Part 1"
 
 
 def following(videos: Sequence[Video], video: Video) -> list[Video]:
@@ -56,5 +57,5 @@ def _group(video: Video) -> str:
     return "special" if video.season == 0 else "season"
 
 
-def _order(video: Video) -> tuple[int, int, str]:
-    return (video.season or 0, video.episode or 0, video.path)
+def _order(video: Video) -> tuple[int, int, int, str]:
+    return (video.season or 0, video.episode or 0, video.piece or 0, video.path)

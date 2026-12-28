@@ -174,14 +174,16 @@ is tagged with it) and looked up together on TMDB with the owner's key (`maku/ca
 kinds, the kind the files look like first, each with every name it goes by and the year), and
 each show and film found is scored against them (`maku/core/identify.py`). A sure one is taken,
 and a show's episode list says where each file sits (`maku/core/placing.py`): by its season and
-number, by the day a daily show's episode aired, or by its number counted straight through the
-show (in a season's folder too, when the folder's files count on from the seasons before it,
-never back into an earlier one). A file the kept list can't place has the show's list asked for
-again once; one TMDB still doesn't list waits. A special goes into its show's season 0 by its number there or by its own name
-("Special 05 - The Night Train"); one the
-list doesn't name is looked up by its own name, and placed only when TMDB keeps it as a film or a
-one-off show. Without a TMDB key nothing is looked up: the videos are read and wait, and the
-scan's note says Maku needs the key (`NoKeyError`). The films TMDB keeps in one collection make a
+number, by its season's own name ("Outer Isles", `maku/core/seasons.py`), by the day a daily show's
+episode aired, or by its number counted straight through the show (in a season's folder too, when
+the folder's files count on from the seasons before it, never back into an earlier one). The files'
+own titles then put right what a release counts its own way (`maku/core/own_titles.py`). A file the
+kept list can't place has the show's list asked for again once; one TMDB still doesn't list waits.
+A special goes into its show's season 0 by its number there or by its own name ("Special 05 - The
+Night Train"), several in one file too; one the list doesn't name is looked up by its own name, and
+placed only when TMDB keeps it as a film or a one-off show. Without a TMDB key nothing is looked
+up: the videos are read and wait, and the scan's note says Maku needs the key (`NoKeyError`). The
+films TMDB keeps in one collection make a
 franchise (`maku/core/franchise.py`; the app says "collection"), named as TMDB names the
 collection: the Library shows a collection of several films as one card with its own page, and a
 series always stands alone, as TMDB ties no show to another. The rest of each collection, its
@@ -192,10 +194,11 @@ specials. Only the links of entries the library holds tie its titles together, s
 up beyond them never joins two cards in the Library. A file Maku isn't sure about waits for the
 owner on "Which title is this?", whose choice is pinned (an episode Maku can't place asks for its
 number; a season and number the owner gives place it exactly there among the show's seasons,
-`placing.in_season`, and the season goes for the files alike whose names give none), or who sets
-it aside as not a series or film, pinned too; the files set aside are listed,
-and one taken back waits again, looked up afresh at the next scan (`Identifier.unignore`). Offline,
-identification waits for the next scan and the scan says so. A title's match can be changed for
+`placing.in_season`, and the season goes for the files alike whose names give none, all read one
+way; a film chosen for one file is that file's alone), or who sets it aside as not a series or
+film, pinned too; the files set aside are listed, and one taken back waits again, looked up afresh
+at the next scan (`Identifier.unignore`). Offline, identification waits for the next scan and the
+scan says so. A title's match can be changed for
 all its files at once (`Identifier.rematch`), chosen for its first episode: files of that kind
 take the owner's choice, the others keep theirs (a series' specials stay specials), and any that
 doesn't fit the new show or film waits for the owner. Last, the scan checks the library: each
@@ -226,12 +229,28 @@ layout media server apps read, under its own library folder (`maku/core/plan.py`
 Pilot.mkv` and `Movies\Starfall (2008)\Starfall (2008).mkv`. Each title's changes go together,
 with copies of one episode compared and all but the best set aside in a "Maku quarantine" folder
 on the same drive. Copies are files of one title's same episode (a file holding two episodes isn't
-a copy of one) or of one film; a film in parts (CD1, CD2) is filed as its parts (`- pt1`, `- pt2`,
-as media servers stack them). A video stays where it is, with the reason, when its new name would
+a copy of one) or of one film; a film, an episode or a special in parts (CD1 and CD2, "Part 1" and
+"Part 2") is filed as its parts (`- pt1`, `- pt2`, as media servers stack them), and only two files
+of the same part are copies. A video stays where it is, with the reason, when its new name would
 be too long for Windows (its subtitles' included) or its new folder is one scans skip (a link, or
 a name starting with a dot). A folder on the way that's there already keeps its own spelling
 ("the harbour line (2019)"), so the records name files exactly as the disk does. The owner keeps
 the titles they want, and may keep the other copy instead.
+
+Which files hold one episode or film between them, their names and lengths say each time it matters
+(`titles.pieces`, by the rules in `maku/core/pieces.py`): Tidy up, a title's episodes (one stands as
+the worst of its pieces does, or as a copy of all of it) and Continue watching (each piece is a
+step, unless a copy of all of it was played) all ask it. Two with different numbers are pieces,
+wherever a name gives the number after its episode's own, and so are two in disc folders of their
+own (`The Night Train\CD2`). One number alone is a piece's when it follows the episode's number or
+title, the title doesn't have it too ("The Long Night, Part 2") and the file isn't as long as all of
+it. A special's files all counted in brackets from "(1)" on are its pieces; an episode's or a film's
+are copies, as Windows names them, unless they're too short to be.
+
+A copy is set aside only when nothing says it may hold something else (`is_copy`). When the one kept
+is the shorter, when neither is long enough to be all of it, when two copies of one part differ in
+length, or when their names differ by a number, they all stay where they are, with the reason, until
+the owner names the parts ("Part 1") or deletes one.
 
 A plan is applied only after review, exactly as reviewed: the app sends back each change it
 showed (source, kind and target), and if Maku proposes any of them differently now (a scan or a

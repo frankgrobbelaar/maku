@@ -1,42 +1,83 @@
 """Identifying the library: which series or film, and which episode, every video is.
 
 The scan's third stage. Files are grouped and looked up on TMDB with the owner's key (maku/
-catalog.py); a show's episode lists say where each file sits and what's missing. A special its
-show's list doesn't name the way the file does is looked up by its own name. maku/core/
-identify.py and maku/core/placing.py decide, this module asks TMDB and keeps the answers. Without
-a key nothing is looked up: the files wait. A file Maku isn't sure about waits for the owner, and
-files the owner placed by hand (pinned) are never identified again.
+catalog.py); a show's episode lists say where each file sits and what's missing. A film its name
+doesn't find is looked for among all of its series' films. A season called by its own name ("The
+Harbour Line Outer Isles") is found by the names TMDB gives the show's seasons, and an episode or
+a special named by its own title alone by the show's list. A special the list doesn't name the way
+the file does is looked up by its own name, and the files that hold one between them ("… - Part
+1", "… - Part 2") together. maku/core/identify.py and maku/core/placing.py decide, this module
+asks TMDB and keeps the answers. Without a key nothing is looked up: the files wait. A file Maku
+isn't sure about waits for the owner, and files the owner placed by hand (pinned) are never
+identified again.
 """
 
 import json
 import logging
+import re
 import sqlite3
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from pathlib import PurePath, PureWindowsPath
 
 from maku.cache import Cache
 from maku.catalog import Catalog, NoKeyError, search_order
 from maku.config import DataPaths
 from maku.core.catalog import Entry, Film, Media, Show, TitleKind, entry_id, tmdb_of
+from maku.core.folders import list_number
 from maku.core.identify import (
+    CLEAR,
+    FILMS_NAME,
     SURE,
     FileFacts,
     Group,
     Guess,
+    a_part_of,
+    any_length,
+    are_all_of,
+    as_a_shows,
+    as_long_as,
+    as_season,
+    by_its_folder,
+    films_of,
     group_files,
     guesses,
+    in_parts,
+    maybe_an_episode,
     merged,
+    of_shows,
     respelled,
     searches,
+    season_words,
     sure_of,
     tagged,
-    with_year,
+    whole_name,
 )
-from maku.core.names import Kind, ParsedName, parse_name
-from maku.core.placing import Placement, in_season, named_special, numbered_through, place
+from maku.core.listed import title_words
+from maku.core.names import Kind, ParsedName, parse_name, pieces_of_one, told_in_parts
+from maku.core.own_titles import Told, by_titles, told_by_titles
+from maku.core.pieces import File, Story, last_piece, pieces_of
+from maku.core.placing import (
+    Placement,
+    as_numbered,
+    counted_on,
+    goes_on_from,
+    in_season,
+    place,
+    run_on,
+    show_episodes,
+)
+from maku.core.seasons import (
+    a_number,
+    have_names,
+    season_called,
+    seasons_called,
+    shows_named_first,
+)
+from maku.core.words import after_name, normalize, short_for, with_year
 from maku.titles import show_of
 from maku.tmdb import Tmdb
 from maku.web import Send, WebError
@@ -46,6 +87,9 @@ log = logging.getLogger(__name__)
 AIRING_EVERY = timedelta(hours=1)  # how often a show still airing has its episode list refreshed
 FINISHED_EVERY = timedelta(days=7)  # and a finished one
 _SHOWN_GUESSES = 3  # how many guesses the review screen offers
+_BY_TITLES = 90  # how sure a show is that has the files' own titles
+_A_FILMS_SHOW = 50  # and at the most one whose folder a film is in, behind the films it may be
+_SHOWS_HITS = 5  # of what TMDB finds for the start of a name, whose show may be named longer
 
 
 @dataclass(frozen=True)
@@ -74,8 +118,68 @@ class _Home:
     title_id: int
     show: Show | None = None
     film: bool = False  # the title is a film: a file is the whole of it
-    specials: bool = False  # unused: TMDB keeps a show's specials in its season 0
     fresh: bool = False  # the show's episode list was asked of TMDB just now
+
+
+@dataclass(frozen=True)
+class _Settled:
+    """What a file surely is, and where it goes."""
+
+    best: Guess
+    home: _Home
+    ranked: list[Guess]
+    where: Placement | None = None  # None for a film
+
+
+@dataclass(frozen=True)
+class _Theirs:
+    """Files that go by titles of their own as those of the show they may be of, with the guesses
+    for it."""
+
+    group: Group
+    ranked: list[Guess]
+    surely: bool  # the show lists them so
+
+
+@dataclass(frozen=True)
+class _Chosen:
+    """The owner's choice for a file, and for those that go with it."""
+
+    file_id: int  # the file it was made for
+    kinds: Mapping[int, Kind]  # what each file is to be, by its id
+    episode: int | None  # the file's number, when the owner gives it
+    season: int | None  # and its season
+    alike: bool  # the others only look the same: they go along when they surely can
+
+
+class _Missed:
+    """What TMDB couldn't be asked about in a scan, for the next one to look up. One failed lookup
+    may be about that name alone, and holds up no other; two in a row mean TMDB is away."""
+
+    def __init__(self) -> None:
+        self.note: str | None = None  # the last failure, in words
+        # What TMDB refused, with the guesses there are: the owner may know it meanwhile.
+        self.refused: list[tuple[Group, list[Guess]]] = []
+        self.times = 0  # lookups that failed
+        self._in_a_row = 0
+
+    @property
+    def away(self) -> bool:
+        return self._in_a_row > 1
+
+    def add(self, group: Group, ranked: list[Guess], error: WebError) -> None:
+        """Notes a failed lookup of a group, with the guesses there are."""
+        log.warning("%s couldn't be looked up: %s", group.query, error)
+        self.note = f"Titles wait for the next scan: TMDB couldn't be asked ({error})"
+        self.times += 1
+        self._in_a_row += 1
+        if self.away:
+            self.refused.clear()
+        elif error.status is not None:
+            self.refused.append((group, ranked))
+
+    def answered(self) -> None:
+        self._in_a_row = 0
 
 
 class Identifier:
@@ -92,6 +196,9 @@ class Identifier:
         self._transport = transport
         self._now = now
         self._catalog = catalog or Catalog(paths, transport, cache=Cache(paths.cache))
+        # While a scan looks at them: TMDB's shows by id, and each series' films by its name.
+        self._shows: dict[int, Show | None] = {}
+        self._films: dict[str, list[Entry]] = {}
 
     def run(
         self,
@@ -114,63 +221,334 @@ class Identifier:
         stamp = self._now().isoformat()
         _mark_unlookable(conn, others, stamp)
 
+        self._shows.clear()
+        self._films.clear()
         found: list[tuple[Group, list[Guess]]] = []
+        missed = _Missed()
         for group in group_files(files):
             if stop():
                 return None
             looking_at(group.query)
             try:
-                found.append((group, self._look_up(group)))
+                found.append(self._identified(conn, group, tmdb))
             except WebError as error:
-                log.warning("TMDB couldn't be asked about %s: %s", group.query, error)
-                return Identified(0, 0, _waiting("TMDB", error))
+                missed.add(group, [], error)
+                if missed.away:
+                    # What isn't sure waits, as what's still to look up does.
+                    found = [each for each in found if sure_of(*each) is not None]
+                    break
+            else:
+                missed.answered()
+        else:
+            found = self._pieces_together(conn, found, tmdb, missed)
 
         sure = unsure = 0
-        note: str | None = None
+        missed.answered()
         # Series first, so the specials after them find their show already there.
         found.sort(key=lambda item: _series_last(item[1]))
         for group, ranked in found:
             if stop():
                 return None
             looking_at(group.query)
+            times = missed.times
             try:
-                placed, waiting = self._settle(conn, group, ranked, tmdb)
+                placed, waiting = self._settle(conn, group, ranked, tmdb, missed)
             except WebError as error:
-                log.warning("TMDB couldn't be asked about %s: %s", group.query, error)
-                note = _waiting("TMDB", error)
+                missed.add(group, ranked, error)
+            else:
+                sure, unsure = sure + placed, unsure + waiting
+            if missed.away:
                 break
-            sure, unsure = sure + placed, unsure + waiting
-        return Identified(sure, unsure, note)
+            if missed.times == times:
+                missed.answered()
+        unsure += sum(_mark_refused(conn, group, ranked) for group, ranked in missed.refused)
+        return Identified(sure, unsure, missed.note)
 
-    def _look_up(self, group: Group, *, series: bool = True) -> list[Guess]:
+    def _identified(
+        self, conn: sqlite3.Connection, group: Group, tmdb: Tmdb
+    ) -> tuple[Group, list[Guess]]:
+        """A group and its guesses. Files that go by titles of their own may be a show's
+        (`_of_its_show`, `_after_its_show`): it's asked before they're looked up as what they're
+        called, or after when something says they're a film. A film whose name says nothing of the
+        folder it's in is looked up by the folder's, and sure when it's as long ("Starfall
+        (2008)\\title_t00"). While nothing is sure, a group's name may be a show's with a season's
+        after it ("The Harbour Line Outer Isles"): then it's looked up again as that season."""
+        early = not group.disc and (not group.movie or maybe_an_episode(group))
+        theirs = self._of_its_show(conn, group, tmdb) if early else None
+        if theirs and theirs.surely:
+            return theirs.group, theirs.ranked
+        ranked = self._look_up(group)
+        best = sure_of(group, ranked)
+        if theirs and group.own_named and not (best and _named_after(best.entry, theirs)):
+            # A special in a show's folder is hardly another's, whatever that's called.
+            return theirs.group, merged(theirs.ranked, _less_sure(ranked, SURE - CLEAR))
+        if group.disc or best is not None:
+            return group, ranked
+        if named := by_its_folder(group):
+            again = self._look_up(named)
+            best = sure_of(named, again)
+            if best is not None and not group.beside and as_long_as(named, best.entry):
+                return named, again
+            ranked = merged(ranked, _less_sure(again, SURE))
+        if group.movie or group.own_named:
+            theirs = theirs if early else self._of_its_show(conn, group, tmdb)
+            if theirs and theirs.surely:
+                return theirs.group, theirs.ranked
+            return (
+                self._after_its_show(conn, group, tmdb)
+                or self._in_parts(conn, group, tmdb)
+                or _or_theirs(group, ranked, theirs)
+            )
+        if season := self._as_a_season(conn, group, tmdb):
+            again = self._look_up(season)
+            if sure_of(season, again) is not None:
+                return season, again
+        if group.inside:
+            read, ranked = self._as_a_part(conn, group, ranked, tmdb)
+        else:
+            read, ranked = self._by_folder_alone(group, ranked)
+        if sure_of(read, ranked) is None and (
+            told := self._told_by_titles(conn, group, ranked, tmdb)
+        ):
+            return group, told
+        return _or_theirs(read, ranked, theirs)
+
+    def _of_its_show(self, conn: sqlite3.Connection, group: Group, tmdb: Tmdb) -> _Theirs | None:
+        """The show that files called by titles of their own are of, among those they may be
+        (core/identify.py's `of_shows`): surely the one that lists them so, and else the first
+        there is, a guess. None when none of them is surely a show's name."""
+        found: _Theirs | None = None
+        for its in of_shows(group):
+            alone = group.movie or group.own_named  # a special may be as long as any
+            ranked = self._look_up(any_length(its) if alone else its)
+            best = sure_of(its, ranked)
+            if best is None or best.entry.kind is not TitleKind.SERIES:
+                continue
+            show = self._show(conn, tmdb, best.entry.id)
+            theirs = _Theirs(its, ranked, show is not None and _lists(show, its.files))
+            if theirs.surely:
+                return theirs
+            found = found or theirs
+        return found
+
+    def _told_by_titles(
+        self, conn: sqlite3.Connection, group: Group, ranked: Sequence[Guess], tmdb: Tmdb
+    ) -> list[Guess]:
+        """The one of a group's guesses whose episodes have its files' own titles, sure: a show
+        goes by other names than TMDB's too, and so do some of its seasons together ("The Harbour
+        Line - The Crane Years - S06E01 - …"). Empty when none has, or more than one."""
+        if not any(facts.parsed.episode_title for facts in group.files):
+            return []
+        found: list[Guess] = []
+        for guess in ranked[:_SHOWN_GUESSES]:
+            series = guess.entry.kind is TitleKind.SERIES
+            show = self._show(conn, tmdb, guess.entry.id) if series else None
+            if show is not None and told_by_titles(group.files, show):
+                said = (*guess.reasons, "Its episodes have the files' titles")
+                found.append(replace(guess, confidence=_BY_TITLES, reasons=said))
+        return found if len(found) == 1 else []
+
+    def _by_folder_alone(self, group: Group, ranked: list[Guess]) -> tuple[Group, list[Guess]]:
+        """A part of a show nothing is surely called as, by its folder's name alone: the folder
+        above it may be no show's ("Kids\\02 - Signal\\05", "Kids\\91\\05")."""
+        if group.season_name is None:
+            return group, ranked
+        alone = replace(group, query=group.season_name, season_name=None)
+        again = self._look_up(alone)
+        return (alone, again) if sure_of(alone, again) is not None else (group, ranked)
+
+    def _as_a_part(
+        self, conn: sqlite3.Connection, group: Group, ranked: list[Guess], tmdb: Tmdb
+    ) -> tuple[Group, list[Guess]]:
+        """Episodes in a folder no show is surely called as, in another's ("The Harbour Line\\
+        Outer\\05"): they may be a part of that show, by a name nobody lists. The show is sure
+        when the files say they're its own (`_of_its_own`), and else one more guess for the
+        owner."""
+        show_name, part_name = group.inside or "", group.query
+        files = tuple(
+            replace(
+                facts,
+                parsed=replace(
+                    facts.parsed, folder_title=show_name, season_name=part_name, inside=None
+                ),
+            )
+            for facts in group.files
+        )
+        part = Group(show_name, group.year, False, files, season_name=part_name)
+        found = self._look_up(part)
+        best = sure_of(part, found)
+        if best is None or best.entry.kind is not TitleKind.SERIES:
+            return group, ranked
+        show = self._show(conn, tmdb, best.entry.id)
+        other = any(  # a show or film that isn't this one may be called so
+            each.entry.id != best.entry.id and not _starts_with(each.entry.title, best.entry)
+            for each in ranked[:1]
+        )
+        if show is not None and _of_its_own(conn, part, show, tmdb.season_names(show.id), other):
+            return part, found
+        most = ranked[0].confidence if ranked else SURE  # its own name says more
+        return group, merged(ranked, _less_sure(found, most))
+
+    def _after_its_show(
+        self, conn: sqlite3.Connection, group: Group, tmdb: Tmdb
+    ) -> tuple[Group, list[Guess]] | None:
+        """A file nothing is called as that is an episode or a special, by its own title, of the
+        show its name starts with: "Quiet.Hours.The.Night.Train.2016.DVDRip"."""
+        whole = whole_name(group, group.files[0].parsed)
+        seen: set[int] = set()
+        for name in shows_named_first(whole):
+            for hit in tmdb.search("tv", name)[:_SHOWS_HITS]:
+                if not after_name(whole, hit.title) or hit.id in seen:
+                    continue
+                seen.add(hit.id)
+                series = as_a_shows(group, hit.title)
+                show = self._show(conn, tmdb, hit.id)
+                if show is None or not _lists(show, series.files):
+                    continue
+                ranked = self._look_up(any_length(series))  # its title says which it is
+                if sure_of(series, ranked) is not None:
+                    return series, ranked
+        return None
+
+    def _in_parts(
+        self, conn: sqlite3.Connection, group: Group, tmdb: Tmdb
+    ) -> tuple[Group, list[Guess]] | None:
+        """A film's parts that nothing is called as, which are a short series' episodes
+        (core/identify.py's `in_parts`): "Tides.of.the.End.Part.2.720p.HDTV". Not while a film
+        has that name too, and of that year when the files give one."""
+        if (series := in_parts(group)) is None:
+            return None
+        ranked = self._look_up(series)
+        best = sure_of(series, ranked)
+        is_show = best is not None and best.entry.kind is TitleKind.SERIES
+        show = self._show(conn, tmdb, best.entry.id) if best and is_show else None
+        if show is None or not are_all_of(series, show):
+            return None
+        for film in self._catalog.search_kind(series.query, "movie", year=series.year):
+            named = any(after_name(title, series.query) == "" for title in film.titles)
+            if named and (None in (series.year, film.year) or series.year == film.year):
+                return None
+        return series, ranked
+
+    def _pieces_together(
+        self,
+        conn: sqlite3.Connection,
+        found: list[tuple[Group, list[Guess]]],
+        tmdb: Tmdb,
+        missed: _Missed,
+    ) -> list[tuple[Group, list[Guess]]]:
+        """What was found, with the films nothing was sure of that are named for one story and a
+        piece of it each ("Quiet Hours - The Long Crossing - Part 1" to "Part 3") looked up
+        as one. A film's parts can be films of their own, so that's tried first."""
+        stories: dict[tuple[PurePath, str], list[tuple[Group, str]]] = defaultdict(list)
+        for group, ranked in found:
+            cut = last_piece(group.query) if group.movie else None
+            if cut and cut[0] and sure_of(group, ranked) is None:
+                stories[(group.files[0].path.parent, normalize(cut[0]))].append((group, cut[0]))
+        for held in stories.values():
+            files = [facts for group, _ in held for facts in group.files]
+            if len({facts.parsed.piece for facts in files} - {None}) < 2:
+                continue
+            first, name = held[0]
+            aka = tuple(
+                way[0] for group, _ in held for each in group.aka if (way := last_piece(each))
+            )
+            whole = replace(first, query=name, files=tuple(files), aka=aka)
+            parts = [group for group, _ in held]
+            others = [each for each in found if not any(each[0] is part for part in parts)]
+            try:
+                together, ranked = self._identified(conn, whole, tmdb)
+            except WebError as error:
+                missed.add(whole, [], error)
+                found = others
+                continue
+            if sure_of(together, ranked) is not None:
+                found = [*others, (together, ranked)]
+        return found
+
+    def _show(self, conn: sqlite3.Connection, tmdb: Tmdb, show_id: int) -> Show | None:
+        """A show's list: as the library has it, or else as TMDB does."""
+        if show_id not in self._shows:
+            row = conn.execute(
+                "SELECT id FROM titles WHERE tmdb_type = 'tv' AND tmdb_id = ?", (show_id,)
+            ).fetchone()
+            self._shows[show_id] = show_of(conn, row["id"]) if row else tmdb.show(show_id)
+        return self._shows[show_id]
+
+    def _as_a_season(self, conn: sqlite3.Connection, group: Group, tmdb: Tmdb) -> Group | None:
+        """A group as the season its name gives by the season's own: the show is the one on TMDB
+        whose folder its folder is in, or whose name its own starts with, and the season the one
+        TMDB calls so. None when there's no such show, or it has no such season with the files'
+        numbers."""
+        for name in [group.inside] if group.inside else shows_named_first(group.query):
+            hits = tmdb.search("tv", name)[:_SHOWS_HITS]
+            for hit in sorted(hits, key=lambda hit: len(hit.title), reverse=True):
+                shows = (hit.title, hit.original_title)
+                said = season_words(group, *shows)
+                number = season_called(said, tmdb.season_names(hit.id), *shows) if said else None
+                show = self._show(conn, tmdb, hit.id) if number else None
+                if said and number and show is not None:
+                    season = _as_called(conn, group, show, number, said, hit.title)
+                    if season is not None:
+                        return season
+        return None
+
+    def _look_up(self, group: Group) -> list[Guess]:
         """TMDB's shows and films for a group, as guesses: the kind the files look like first
         (films for a film), the other only while none is sure, which spares TMDB half the asking.
         The year the files give is asked for first (maku/catalog.py's `search_kind`). While none
-        is sure, shorter forms of a numbered film's name are asked for too (core/identify.py's
-        `searches`; its series alone unless `series` is False). When nothing at all is found, the
-        name may be one TMDB writes otherwise ("Harbourline"): what its first word finds says how
-        ("Harbour Line"), and the name is asked for that way. Files whose names give TMDB's id
-        ("{tmdb-7206}") are that show or film, looked up by it, unless TMDB has no such one."""
+        is sure, or only a part of a film's name is what the file's is, the other ways a name
+        reads are asked for too (core/identify.py's `searches`), and a film of a series is looked
+        for among all of the series' films: the best of them all is the one. When nothing at all
+        is found, the name may be one TMDB writes otherwise ("Harbourline"): what its first word
+        finds says how ("Harbour Line"), and the name is asked for that way. Or the show it starts
+        with is a guess at least ("The Harbour Line Extra Tides"). Files whose names give TMDB's
+        id ("{tmdb-7206}") are that show or film, looked up by it, unless TMDB has no such one."""
         likely, other = search_order(films_first=group.movie)
         if by_id := self._by_id(group, (likely, other)):
             return by_id
         entries: dict[int, Entry] = {}
         ranked: list[Guess] = []
         order: tuple[tuple[Media, bool], ...] = ((likely, True), (other, False))
-        for text in searches(group, series=series):
+        for text in searches(group):
             for media, first in order:
                 for entry in self._catalog.search_kind(text, media, first=first, year=group.year):
                     entries.setdefault(entry.id, entry)
                 ranked = guesses(group, list(entries.values()))
-                if ranked and ranked[0].confidence >= SURE:
+                if (best := sure_of(group, ranked)) is None:
+                    continue
+                if not group.movie or best.alike >= FILMS_NAME:
                     return ranked
+                break  # "Starfall (2015)" may be "Starfall: Ascent"
+        if series := films_of(group):
+            ranked = guesses(group, list(entries.values()), self._films_of(series))
+            if sure_of(group, ranked) is not None:
+                return ranked
         first, *rest = group.query.split()
-        if not ranked and rest:
-            near = self._catalog.search(first, films_first=group.movie)
-            if again := respelled(group.query, near):
-                found = self._catalog.search(again, films_first=group.movie, year=group.year)
-                ranked = guesses(group, found)
+        begun = self._catalog.search(first, films_first=group.movie) if rest and not ranked else []
+        if again := respelled(group.query, begun):
+            found = self._catalog.search(again, films_first=group.movie, year=group.year)
+            ranked = guesses(group, found)
+        if not ranked:
+            starts = [each for each in begun if _starts_with(group.query, each)]
+            ranked = _less_sure(guesses(group, starts), SURE)
         return ranked
+
+    def _films_of(self, series: str) -> list[Entry]:
+        """The films of a series, by its name: those TMDB finds that are called so before a name
+        of their own, and the rest of their collections."""
+        if series not in self._films:
+            found = {
+                entry.id: entry
+                for entry in self._catalog.search_kind(series, "movie")
+                if any(after_name(title, series) is not None for title in entry.titles)
+            }
+            others = [related.id for entry in found.values() for related in entry.related]
+            for number in dict.fromkeys(others):
+                if number not in found and (entry := self._catalog.entry(number)):
+                    found[number] = entry
+            self._films[series] = list(found.values())
+        return self._films[series]
 
     def _by_id(self, group: Group, order: tuple[Media, Media]) -> list[Guess]:
         """The show or film whose TMDB id the group's names give, as the one sure guess: of the
@@ -202,8 +580,8 @@ class Identifier:
         season the owner says it's in: then the file goes there (core/placing.py's in_season),
         and so do those of `also` whose names say no season of their own, each by its own number.
         It's pinned, so no rescan undoes it. Returns how many files it placed; one of `also` that
-        Maku can't place keeps waiting. A special Maku can't number still belongs to its show (an
-        extra, say).
+        can't be this one, or that Maku can't place surely, keeps waiting. A special Maku can't
+        number still belongs to its show (an extra, say).
 
         Raises UnplacedError when the file is an episode Maku can't place, LookupError when TMDB
         has no such show or film (NoKeyError without a key), and WebError when TMDB can't be
@@ -211,7 +589,8 @@ class Identifier:
         """
         ids = [file_id, *(other for other in also if other != file_id)]
         kinds = dict.fromkeys(ids, as_kind)
-        return self._place(conn, file_id, entry_id, kinds, episode, season, alike=True).placed
+        chosen = _Chosen(file_id, kinds, episode, season, alike=True)
+        return self._place(conn, entry_id, chosen).placed
 
     def rematch(
         self,
@@ -246,61 +625,53 @@ class Identifier:
         kinds = {file_id: as_kind} | {
             other: kind if other in kept else as_kind for other, kind in now.items()
         }
-        return self._place(conn, file_id, entry_id, kinds, episode, season, kept=kept)
+        chosen = _Chosen(file_id, kinds, episode, season, alike=False)
+        return self._place(conn, entry_id, chosen, kept=kept)
 
     def _place(
-        self,
-        conn: sqlite3.Connection,
-        file_id: int,
-        entry_id: int,
-        kinds: dict[int, Kind],
-        episode: int | None,
-        season: int | None,
-        *,
-        kept: Collection[int] = (),
-        alike: bool = False,
+        self, conn: sqlite3.Connection, entry_id: int, chosen: _Chosen, kept: Collection[int] = ()
     ) -> Placed:
-        """Places the files (`kinds`, the owner's file first) in a show or film, pinned. An
-        episode Maku can't place keeps waiting, or waits now; so does a file that keeps its own
-        kind (`kept`, in a whole title's change) and doesn't fit. One the show's kept list can't
-        place has it asked of TMDB again first: it may be newer than the list. The season the
-        owner gives goes for their file, and with `alike` for the others whose names say none of
-        their own."""
+        """Places the files of the owner's choice in a show or film, pinned. An episode Maku can't
+        place keeps waiting, or waits now; so does a file that keeps its own kind (`kept`, in a
+        whole title's change) and doesn't fit, and one that only looks the same as the owner's
+        (`chosen.alike`) and can't be the entry chosen (`_going_along`), or that Maku can't place
+        surely. One the show's kept list can't place has it asked of TMDB again first: it may be
+        newer than the list."""
         tmdb = self._catalog.tmdb()
         entry = self._catalog.entry(entry_id)
         home = self._title_for(conn, entry, tmdb) if entry else None
         if entry is None or home is None:
             raise LookupError("TMDB no longer has that show or film.")
+        file_id, kinds = chosen.file_id, chosen.kinds
         film = home.film or entry.kind is TitleKind.MOVIE or kinds[file_id] is Kind.MOVIE
-        files = _facts(conn, list(kinds))
-        typed = {file_id: episode} if episode is not None else {}
-        told = {
-            facts.id: given
-            for facts in files
-            if (given := _season_told(facts, file_id, kinds[facts.id], season, alike=alike))
-        }
+        files = [_as_chosen(facts, entry, kinds[facts.id]) for facts in _facts(conn, list(kinds))]
+        if chosen.alike:
+            files = _going_along(files, file_id, entry, film=film)
         wheres: dict[int, Placement | None] = {facts.id: None for facts in files}
+        lost = set[int]()
         if not film:
-            wheres = _chosen_places(conn, files, kinds, typed, told, entry, home)
+            wheres, lost = self._chosen_places(conn, files, chosen, entry, home, tmdb)
             if None in wheres.values() and not home.fresh:
                 home = self._afresh(conn, entry, home, tmdb)
-                wheres = _chosen_places(conn, files, kinds, typed, told, entry, home)
-        chosen: list[tuple[FileFacts, Placement | None, Kind]] = []
+                wheres, lost = self._chosen_places(conn, files, chosen, entry, home, tmdb)
+        placing: list[tuple[FileFacts, Placement | None, Kind]] = []
         unfit: list[int] = []
         for facts in files:
-            as_kind, where = kinds[facts.id], wheres[facts.id]
-            if where is None and not film and (as_kind is Kind.EPISODE or facts.id in kept):
-                if facts.id == file_id:
-                    number = episode if episode is not None else facts.parsed.episode
-                    if file_id in told and home.show is not None:
-                        raise UnplacedError(_which_in_season(home.show, number, told[file_id]))
-                    raise UnplacedError(_which_episode(entry, number, _season(facts.parsed)))
+            as_kind, where, own = kinds[facts.id], wheres[facts.id], facts.id == file_id
+            has_to_fit = as_kind is Kind.EPISODE or facts.id in kept or (chosen.alike and not own)
+            if where is None and has_to_fit and not film:
+                if own:
+                    number = chosen.episode or facts.parsed.episode
+                    season = chosen.season if as_kind is Kind.EPISODE else None
+                    raise UnplacedError(
+                        _which_episode(entry, home, facts.parsed, number, season, file_id in lost)
+                    )
                 unfit.append(facts.id)
                 continue
-            chosen.append((facts, where, as_kind))
+            placing.append((facts, where, as_kind))
         stamp = self._now().isoformat()
         with conn:
-            for facts, where, as_kind in chosen:
+            for facts, where, as_kind in placing:
                 conn.execute(
                     """UPDATE files SET title_id = ?, entry_id = ?, season = ?, episode = ?,
                               episode_end = ?, matched = 'sure', confidence = 100,
@@ -324,7 +695,80 @@ class Identifier:
                        WHERE id = ? AND matched = 'sure'""",
                     (stamp, unplaced),
                 )
-        return Placed(len(chosen), len(unfit))
+        return Placed(len(placing), len(unfit))
+
+    def _chosen_places(
+        self,
+        conn: sqlite3.Connection,
+        files: list[FileFacts],
+        chosen: _Chosen,
+        entry: Entry,
+        home: _Home,
+        tmdb: Tmdb,
+    ) -> tuple[dict[int, Placement | None], set[int]]:
+        """Where files the owner chose a show for go in it, by the numbers and the season the owner
+        gives, or else by their names: the season goes for the others whose names say none of
+        their own too, and the number for the other pieces of a special. And those of them whose
+        numbers don't say where in the show they are."""
+        first = next(facts.parsed for facts in files if facts.id == chosen.file_id)
+        episode = chosen.episode
+        if episode is not None:
+            files = [
+                _numbered(facts, episode) if facts.id == chosen.file_id else facts
+                for facts in files
+            ]
+        in_seasons, lost = self._in_their_seasons(conn, files, entry, home, tmdb)
+        by_names = _places(conn, in_seasons, entry, home, lost)
+        clashing = _clashes(in_seasons, by_names, home.show) if chosen.alike else set[int]()
+        together = {
+            facts.parsed.episode
+            for facts in in_seasons
+            if facts.parsed.episode is not None and _season_told(facts, chosen) is not None
+        }
+        wheres: dict[int, Placement | None] = {}
+        for facts in in_seasons:
+            its, own = facts, facts.id == chosen.file_id
+            numbered = own and episode is not None
+            if episode is not None and chosen.alike and not own:
+                numbered = facts.id not in by_names.titled and pieces_of_one(first, facts.parsed)
+                its = _numbered(facts, episode) if numbered else facts
+            told = _season_told(facts, chosen)
+            if facts.id in clashing and not own:
+                wheres[facts.id] = None
+            elif told is not None:
+                show = home.show
+                wheres[facts.id] = in_season(its.parsed, show, told, together) if show else None
+            elif numbered:
+                unsaid = facts.id in lost
+                wheres[facts.id] = None if unsaid else _placement(its, entry, home)
+            else:
+                wheres[facts.id] = by_names.places[facts.id]
+        return wheres, lost
+
+    def _in_their_seasons(
+        self,
+        conn: sqlite3.Connection,
+        files: list[FileFacts],
+        entry: Entry,
+        home: _Home,
+        tmdb: Tmdb,
+    ) -> tuple[list[FileFacts], set[int]]:
+        """Files the owner chose a show for, read as a scan reads them: in the season their names
+        or folders call by its own name ("Outer Isles"). And those of them whose numbers don't say
+        where in the show they are."""
+        show = home.show
+        if show is None:
+            return files, set()
+        names = tmdb.season_names(show.id)
+        read = {facts.id: facts for facts in files}
+        lost: set[int] = set()
+        for whole in group_files(files):
+            for group in _by_their_folders(whole, show, names):
+                if season := _as_its_season(conn, group, show, names):
+                    read |= {facts.id: facts for facts in season.files}
+                elif a_part_of(group, entry):
+                    lost |= _not_counted_on(conn, group, show, names)
+        return list(read.values()), lost
 
     def ignore(self, conn: sqlite3.Connection, file_id: int) -> None:
         """The owner says it's no series or film: Maku leaves it out, and no rescan asks
@@ -347,23 +791,37 @@ class Identifier:
                 (file_id,),
             )
 
-    def search(self, conn: sqlite3.Connection, file_id: int, text: str) -> list[Guess]:
-        """TMDB's shows and films for `text`, scored against one file, for the owner to pick
-        from. A year typed after the name ("Starfall 1962", "Starfall (1962)") asks TMDB for
-        that year's too, however far down the rest of that name TMDB ranks it."""
-        facts = _facts(conn, [file_id])
-        typed = text.strip()
+    def search(
+        self, conn: sqlite3.Connection, file_id: int, text: str, kind: Kind | None = None
+    ) -> list[Guess]:
+        """What there is by a name the owner typed, for them to pick from: all that TMDB finds,
+        however little it's like the file, scored as what they say the file is (`kind`). A year
+        typed after the name ("Starfall 1962", "Starfall (1962)") asks TMDB for that year's too,
+        however far down the rest of that name TMDB ranks it. While none is sure, the name is
+        looked up as a file's is, and as one of its show's seasons ("The Harbour Line Outer
+        Isles", or "Outer Isles" for a file in The Harbour Line's folder)."""
+        facts, typed = _facts(conn, [file_id]), text.strip()
         if not facts or not typed:
             return []
+        if kind is not None:
+            facts = [replace(each, parsed=replace(each.parsed, kind=kind)) for each in facts]
         parsed = facts[0].parsed
         movie = parsed.kind in (Kind.MOVIE, Kind.DVD)  # a disc is looked up as a film is
-        as_typed = Group(typed, parsed.year, movie, tuple(facts))
-        found = [guesses(as_typed, self._catalog.search(typed, films_first=movie))]
+        inside = next((group.inside for group in group_files(facts)), None)
+        group = Group(typed, parsed.year, movie, tuple(facts), inside=inside, dated=parsed.dated)
+        entries = self._catalog.typed(typed, films_first=movie)
+        found = guesses(group, entries, least=0)
         name, year = with_year(typed)
         if year is not None:
-            dated = Group(name, year, movie, tuple(facts))
-            found.append(guesses(dated, self._catalog.search(name, films_first=movie, year=year)))
-        return merged(*found)
+            group = replace(group, query=name, year=year, aka=(typed,))
+            dated = self._catalog.typed(name, films_first=movie, year=year)
+            found = merged(found, guesses(group, dated, entries, least=0))
+        if sure_of(group, found) is None:
+            found = merged(found, self._look_up(group))
+        if not movie and sure_of(group, found) is None:
+            season = self._as_a_season(conn, group, self._catalog.tmdb())
+            found = merged(found, self._look_up(season)) if season else found
+        return found
 
     def _link_unlinked(self, conn: sqlite3.Connection) -> None:
         """The entries files are matched to that Maku has no links of, linked now so their
@@ -384,116 +842,139 @@ class Identifier:
         group: Group,
         ranked: list[Guess],
         tmdb: Tmdb,
+        missed: _Missed,
     ) -> tuple[int, int]:
         """Matches one group's files, or leaves them for the owner. Returns (sure, unsure). A
         file the show's kept list can't place has the list asked of TMDB again first: it may be
-        an episode newer than the list ("S03E05" the day it airs)."""
-        stamp = self._now().isoformat()
-        best = None if group.disc else sure_of(ranked)
+        an episode newer than the list ("S03E05" the day it airs). A special that can't be looked
+        up by its own name just now holds up none of the others: it's `missed` alone."""
+        best = None if group.disc else sure_of(group, ranked)
         home = self._title_for(conn, best.entry, tmdb) if best else None
         if best is None or home is None:
-            _mark_unsure(conn, group.files, ranked, stamp)
-            return 0, len(group.files)
-
+            return self._write(conn, group, ranked, self._by_own_names(conn, group, None, {}, tmdb))
         entry = best.entry
-        film = home.film or entry.kind is TitleKind.MOVIE  # a file is the whole title
-        placements: dict[int, Placement | None] = {facts.id: None for facts in group.files}
-        if not film:
-            placements = _places(conn, group.files, entry, home)
-            if None in placements.values() and not home.fresh:
-                home = self._afresh(conn, entry, home, tmdb)
-                placements = _places(conn, group.files, entry, home)
-        clashing = _clashes(group.files, placements)
-        own = (
-            {} if film else self._by_own_names(conn, group, home, placements, clashing, entry, tmdb)
-        )
+        if home.film or home.show is None:  # a file is the whole title, or a part of it
+            settled = {facts.id: _Settled(best, home, ranked) for facts in group.files}
+            return self._write(conn, group, ranked, settled)
+        names = tmdb.season_names(home.show.id)
+        parts = _by_their_folders(group, home.show, names)
+        if len(parts) > 1:
+            apart = [self._settle(conn, part, ranked, tmdb, missed) for part in parts]
+            return sum(sure for sure, _ in apart), sum(unsure for _, unsure in apart)
+        [group] = parts
+        part = a_part_of(group, entry) and not _as_its_season(conn, group, home.show, names)
+        if part and (apart := self._by_part_name(group, entry)):
+            return self._settle(conn, *apart, tmdb, missed)
+        files, told = _told(conn, group, entry, home, names)
+        if None in told.places.values() and not home.fresh:
+            home = self._afresh(conn, entry, home, tmdb)
+            files, told = _told(conn, group, entry, home, names)
+        clashing = _clashes(files, told, home.show)
+        settled = {
+            facts.id: _Settled(best, home, ranked, where)
+            for facts in files
+            if (where := told.places[facts.id]) is not None and facts.id not in clashing
+        }
+        asked = [
+            facts
+            for facts in files
+            if facts.id not in clashing and (facts.id not in settled or facts.id in told.doubtful)
+        ]
+        specials = replace(group, files=tuple(asked))
+        try:
+            settled |= self._by_own_names(conn, specials, entry, settled, tmdb)
+        except WebError as error:
+            missed.add(specials, ranked, error)
+            group = replace(group, files=tuple(f for f in group.files if f not in asked))
+        return self._write(conn, group, ranked, settled)
 
-        sure = unsure = 0
+    def _write(
+        self,
+        conn: sqlite3.Connection,
+        group: Group,
+        ranked: list[Guess],
+        settled: Mapping[int, _Settled],
+    ) -> tuple[int, int]:
+        """A group's files put where they go (`settled`, by their id), and the rest left for the
+        owner with the group's guesses. Returns (sure, unsure)."""
+        stamp = self._now().isoformat()
         with conn:
             for facts in group.files:
-                where = placements[facts.id]
-                if facts.id in own:
-                    found, home_of, ranked_of, where = own[facts.id]
-                    _place(conn, facts, home_of, found, where, ranked_of, stamp)
-                    sure += 1
-                    continue
-                if facts.id in clashing or (where is None and not film):
-                    _mark_unsure(conn, [facts], ranked, stamp, commit=False)
-                    unsure += 1
-                    continue
-                _place(conn, facts, home, best, where, ranked, stamp)
-                sure += 1
-        return sure, unsure
+                if found := settled.get(facts.id):
+                    _place(conn, facts, found, stamp)
+                else:
+                    _mark_unsure(conn, [facts], ranked, stamp)
+        sure = sum(facts.id in settled for facts in group.files)
+        return sure, len(group.files) - sure
+
+    def _by_part_name(self, group: Group, show: Entry) -> tuple[Group, list[Guess]] | None:
+        """A folder listed among a show's parts that is a title of its own ("Glass Orchard\\02 -
+        Winter Harvest"), with its guesses. None when it's the show's."""
+        if group.season_name is None:
+            return None
+        named = f"{group.query}: {group.season_name}"
+        apart = replace(group, query=named, season_name=None)
+        ranked = self._look_up(apart)
+        best = sure_of(apart, ranked)
+        return (apart, ranked) if best is not None and best.entry.id != show.id else None
 
     def _by_own_names(
         self,
         conn: sqlite3.Connection,
         group: Group,
-        home: _Home,
-        placements: dict[int, Placement | None],
-        clashing: set[int],
-        series: Entry,
+        series: Entry | None,
+        settled: Mapping[int, _Settled],
         tmdb: Tmdb,
-    ) -> dict[int, tuple[Guess, _Home, list[Guess], Placement | None]]:
-        """The group's specials its show's list doesn't name the way the files do ("Special 05
-        - The Night Train"), each looked up by its own name: the show or film TMDB knows it as,
-        sure, and where that goes (its show's specials, by its names there, or a title of its
-        own). A special that two files land on stays with neither."""
-        found: dict[int, tuple[Guess, _Home, list[Guess], Placement | None]] = {}
-        for facts in group.files:
-            title = facts.parsed.episode_title
-            if placements[facts.id] is not None or facts.id in clashing or not title:
-                continue
-            if facts.parsed.kind is not Kind.SPECIAL:
-                continue
-            try:
-                lookup = self._own_name(conn, group, facts, title, series, tmdb)
-            except WebError as error:
-                log.warning("Couldn't look %s up by its own name: %s", title, error)
-                continue
-            if lookup is not None:
-                found[facts.id] = lookup
-        taken: dict[tuple[int, int, int], list[int]] = defaultdict(list)
-        for file_id, where in placements.items():  # what the show's list placed already
-            if where is not None:
-                taken[(home.title_id, where.season, where.episode)].append(file_id)
-        for file_id, (_, its_home, _, where) in found.items():
-            if where is not None:
-                taken[(its_home.title_id, where.season, where.episode)].append(file_id)
-        crowded = {file_id for spot in taken.values() if len(spot) > 1 for file_id in spot}
-        return {file_id: lookup for file_id, lookup in found.items() if file_id not in crowded}
+    ) -> dict[int, _Settled]:
+        """A series' specials (`group`) its list doesn't name the way the files do ("Special 05 -
+        Fog Bound"), each looked up by its own name: the film, or the show of one episode, that
+        TMDB knows it as, sure. A number after the name ("… Part 2") is first read as the name's,
+        then as a piece of it."""
+        found: dict[int, _Settled] = {}
+        for numbered in (False, True):
+            named: dict[str, list[FileFacts]] = defaultdict(list)
+            for facts in group.files:
+                if facts.id not in found and (read := _by_own_name(facts, numbered=numbered)):
+                    named[normalize(read.parsed.episode_title or "")].append(read)
+            for held in named.values():
+                found |= self._own_name(conn, group, held, series, tmdb)
+        return {file_id: its for file_id, its in found.items() if not _taken(its, settled)}
 
     def _own_name(
         self,
         conn: sqlite3.Connection,
         group: Group,
-        facts: FileFacts,
-        title: str,
-        series: Entry,
+        held: Sequence[FileFacts],
+        series: Entry | None,
         tmdb: Tmdb,
-    ) -> tuple[Guess, _Home, list[Guess], Placement | None] | None:
-        """One special looked up by its own name, read as the series' ("The Harbour Line: The
-        Night Train"). The release's count of its specials ("Special 05", or "03" in a specials
-        folder) says nothing of TMDB's, so only a film, or a one-episode show, is placed: a title
-        of its own, or its show's special by the names TMDB gives it."""
-        parsed = replace(facts.parsed, episode=None, episode_end=None, folder_season=None)
-        alone = replace(facts, parsed=parsed)
-        named = Group(f"{group.query}: {title}", parsed.year, False, (alone,), group.query)
-        ranked = self._look_up(named, series=False)
-        best = sure_of(ranked)
-        if best is None or best.entry.id == series.id:
-            return None
-        if best.entry.kind is not TitleKind.MOVIE and best.entry.episodes != 1:
-            return None  # which of its episodes the file is, its name doesn't say
-        home = self._title_for(conn, best.entry, tmdb)
+    ) -> dict[int, _Settled]:
+        """The files of one special, looked up by its own name, read as the series' ("The Harbour
+        Line: Fog Bound"): a one-off, whole or in pieces. Another film can have a special's own
+        name, so it's this one only when TMDB calls it the series' too."""
+        title = held[0].parsed.episode_title
+        years = (facts.parsed.dated or facts.parsed.year for facts in held)
+        year = next((year for year in years if year), None)
+        named = Group(f"{group.query}: {title}", year, False, tuple(held), group.query)
+        ranked = self._look_up(named)
+        best = sure_of(named, ranked)
+        if best is None or (series is not None and best.entry.id == series.id):
+            return {}
+        entry = best.entry
+        if entry.episodes != 1 or not any(after_name(each, group.query) for each in entry.titles):
+            return {}  # which of its episodes the file is, its name doesn't say
+        home = self._title_for(conn, entry, tmdb)
         if home is None:
-            return None
-        if home.film or best.entry.kind is TitleKind.MOVIE:
-            return best, home, ranked, None
-        where = _placement(parsed, best.entry, home)
-        if where is None and home.show is not None:
-            where = named_special(best.entry.titles, home.show)
-        return (best, home, ranked, where) if where is not None else None
+            return {}
+        if home.film:
+            return {facts.id: _Settled(best, home, ranked) for facts in held}
+        found: dict[int, _Settled] = {}
+        for facts in held:
+            if facts.parsed.episode is not None and facts.parsed.piece is None:
+                continue  # it has no second
+            only = replace(facts.parsed, kind=Kind.EPISODE, episode=None)
+            if where := _placement(replace(facts, parsed=only), entry, home):
+                found[facts.id] = _Settled(best, home, ranked, where)
+        return found
 
     def _title_for(self, conn: sqlite3.Connection, entry: Entry, tmdb: Tmdb) -> _Home | None:
         """The library's title for an entry, made or refreshed, with its TMDB show's episodes;
@@ -704,6 +1185,56 @@ def write_entry(conn: sqlite3.Connection, number: int, entry: Entry | None, now:
     )
 
 
+def _lists(show: Show, files: Sequence[FileFacts]) -> bool:
+    """Whether a show lists every one of some files by its own title: at its own number, where it
+    has one, and as a special, of the year its name gives, where it can't be an episode."""
+    numbered = {
+        facts.id: place(facts.parsed, show, minutes=facts.minutes)
+        for facts in files
+        if facts.parsed.episode is not None
+    }
+    told = by_titles(files, numbered, show)
+    aired = {(each.season, each.number): each.aired for each in show.episodes}
+    for facts in files:
+        where, year = told.places.get(facts.id), facts.parsed.dated
+        if where is None or facts.id not in told.titled:
+            return False
+        if facts.id in numbered:
+            if where != numbered[facts.id]:
+                return False
+            continue
+        day = aired.get((where.season, where.episode))
+        if facts.parsed.kind is Kind.SPECIAL and where.season != 0:
+            return False
+        if year and day and abs(day.year - year) > 1:
+            return False
+    return True
+
+
+def _named_after(entry: Entry, theirs: _Theirs) -> bool:
+    """Whether an entry goes by the name of the show that files may be of, or starts with it."""
+    show = theirs.group.query
+    return any(after_name(title, show) is not None for title in entry.titles)
+
+
+def _or_theirs(
+    group: Group, ranked: list[Guess], theirs: _Theirs | None
+) -> tuple[Group, list[Guess]]:
+    """A group and its guesses, or while none is sure the show it may be of as well: surely that
+    one's when the group goes by its name in short, and else one more guess, behind the films a
+    film may be."""
+    if theirs is None or sure_of(group, ranked) is not None:
+        return group, ranked
+    if short_for(group.query, theirs.group.query):
+        return theirs.group, theirs.ranked
+    [best, *_] = theirs.ranked
+    film = group.movie and not maybe_an_episode(group)
+    most = min(best.confidence, _A_FILMS_SHOW if film else SURE - 1)
+    called = normalize(group.query) == normalize(theirs.group.query)
+    said = best.reasons if called else ("It's in this series' folder",)
+    return group, merged(ranked, [replace(best, confidence=most, reasons=said)])
+
+
 def _kind_of(row: sqlite3.Row) -> Kind:
     """What a placed file is now, from its record and its title's (`season` and `kind`): a film,
     a special (season 0), or an episode."""
@@ -712,130 +1243,291 @@ def _kind_of(row: sqlite3.Row) -> Kind:
     return Kind.SPECIAL if row["season"] == 0 else Kind.EPISODE
 
 
-def _placement(parsed: ParsedName, entry: Entry, home: _Home) -> Placement | None:
-    """Where a file of `entry` sits in its title, or None when Maku can't tell surely."""
-    if parsed.kind is Kind.EPISODE and parsed.episode is None and entry.episodes == 1:
-        parsed = replace(parsed, episode=1)  # a one-off: its only episode
+def _placement(facts: FileFacts, entry: Entry, home: _Home) -> Placement | None:
+    """Where a file of `entry` sits in its show, or None when Maku can't tell surely."""
+    if home.show is None:
+        return None
+    parsed = facts.parsed
+    one_off = parsed.episode is None and parsed.aired is None and entry.episodes == 1
+    if parsed.kind is Kind.EPISODE and one_off:
+        parsed = replace(parsed, episode=1)  # its only episode
+    return place(parsed, home.show, entry, facts.minutes)
+
+
+def _told(
+    conn: sqlite3.Connection, group: Group, entry: Entry, home: _Home, names: Mapping[int, str]
+) -> tuple[Sequence[FileFacts], Told]:
+    """A group's files as they're read in their show, and where they sit in it: in the season its
+    name gives by the season's own (`names`), or by their numbers and titles, as far as those say
+    where in the show a part of it is."""
+    lost: set[int] = set()  # episodes of a part of the show, and nothing says which part
     if home.show is not None:
-        return place(parsed, home.show, entry)
-    return None
+        if season := _as_its_season(conn, group, home.show, names):
+            group = season
+        elif a_part_of(group, entry):
+            lost = _not_counted_on(conn, group, home.show, names)
+    return group.files, _places(conn, group.files, entry, home, lost)
 
 
 def _places(
-    conn: sqlite3.Connection, files: Sequence[FileFacts], entry: Entry, home: _Home
-) -> dict[int, Placement | None]:
-    """Where each of a group's files sits in its show, by its name (`_placement`)."""
-    through = _numbered_through(conn, files, home)
-    return {
-        facts.id: _placement(
-            # A file numbered through the show from a season's folder: its number places it.
-            replace(facts.parsed, folder_season=None) if facts.id in through else facts.parsed,
-            entry,
-            home,
-        )
-        for facts in files
-    }
-
-
-def _chosen_places(
     conn: sqlite3.Connection,
     files: Sequence[FileFacts],
-    kinds: Mapping[int, Kind],
-    typed: Mapping[int, int],
-    told: Mapping[int, int],
     entry: Entry,
     home: _Home,
-) -> dict[int, Placement | None]:
-    """Where the files the owner chose a show for sit in it: each as the kind chosen for it
-    (`kinds`), by the number the owner gave it (`typed`) or else by its name, and in the season
-    the owner gave it (`told`) when there's one."""
-    through = _numbered_through(conn, files, home)
-    wheres: dict[int, Placement | None] = {}
-    for facts in files:
-        as_kind = kinds[facts.id]
-        parsed = replace(facts.parsed, kind=as_kind)
-        if (number := typed.get(facts.id)) is not None:
-            parsed = replace(parsed, episode=number, episode_end=None)
-            if as_kind is Kind.SPECIAL:
-                parsed = replace(parsed, season=0)
-        elif facts.id in through:
-            parsed = replace(parsed, folder_season=None)  # its number places it
-        if (season := told.get(facts.id)) is not None and home.show is not None:
-            wheres[facts.id] = in_season(parsed, home.show, season)
-        else:
-            wheres[facts.id] = _placement(parsed, entry, home)
-    return wheres
-
-
-def _season_told(
-    facts: FileFacts, file_id: int, as_kind: Kind, season: int | None, *, alike: bool
-) -> int | None:
-    """The season the owner gives a file: theirs, and with `alike` the others' whose names (and
-    folders) say none of their own. Only an episode has one: a special's is 0."""
-    if season is None or as_kind is not Kind.EPISODE:
-        return None
-    if facts.id == file_id:
-        return season
-    own = facts.parsed.season is not None or facts.parsed.folder_season is not None
-    return season if alike and not own else None
-
-
-def _numbered_through(
-    conn: sqlite3.Connection, files: Sequence[FileFacts], home: _Home
-) -> set[int]:
-    """The files in a season's folder that count straight through their show (see
-    numbered_through), told by every video of the show in their release's season folders: those
-    placed before too, so a file identified on its own goes as they did."""
+    lost: Collection[int] = (),
+) -> Told:
+    """Where files of `entry` sit in its show, by their numbers and their own titles: those tell
+    together with every video of the title in the same folders, the ones placed before too, so a
+    file identified on its own goes as they did. `lost` are the files whose numbers say nothing."""
     if home.show is None:
-        return set()
+        return Told({facts.id: None for facts in files})
     ids = {facts.id for facts in files}
-    releases = {  # the folders above a season's whose files go without it: "S01E05" says all
-        facts.path.parent.parent
+    every = [*files, *(facts for facts in _beside(conn, files, home) if facts.id not in ids)]
+    read = as_numbered(every, home.show)
+    every = [replace(facts, parsed=read.get(facts.id, facts.parsed)) for facts in every]
+    numbered = {f.id: None if f.id in lost else _placement(f, entry, home) for f in every}
+    told = by_titles(every, numbered, home.show)
+    places = {file_id: told.places[file_id] for file_id in ids}
+    return Told(places, told.titled & ids, told.doubtful & ids)
+
+
+def _beside(conn: sqlite3.Connection, files: Iterable[FileFacts], home: _Home) -> list[FileFacts]:
+    """The title's videos in the folders of these files, by their names, and in the season
+    folders beside theirs ("[Group] Show (S01-S07)\\Show Season 02"): a release counts them all
+    one way. Only the title's: other shows' share a library's folder."""
+    releases = {
+        facts.path.parent if facts.parsed.folder_season is None else facts.path.parent.parent
         for facts in files
-        if facts.parsed.folder_season and facts.parsed.season is None
     }
-    beside: list[FileFacts] = []
+    found: dict[int, FileFacts] = {}
     for release in releases:
-        beside += [facts for facts in _placed_in(conn, release, home) if facts.id not in ids]
-    return numbered_through([*files, *beside], home.show) & ids
+        inside = str(release).rstrip("\\/") + "\\"
+        rows = conn.execute(
+            """SELECT id, path, duration FROM files
+               WHERE gone_at IS NULL AND title_id = ? AND lower(substr(path, 1, ?)) = lower(?)""",
+            (home.title_id, len(inside), inside),
+        ).fetchall()
+        for row in rows:
+            path = PureWindowsPath(row["path"])
+            above = {str(folder).casefold() for folder in (path.parent, path.parent.parent)}
+            if str(release).casefold() in above:
+                found[row["id"]] = _known(row)
+    return list(found.values())
 
 
-def _placed_in(conn: sqlite3.Connection, release: PurePath, home: _Home) -> list[FileFacts]:
-    """The title's videos in the folders of a release's folder ("[Group] Show (S01-S07)\\Show
-    Season 02"), by their names. Only the title's: other shows' share a library's folder."""
-    inside = str(release).rstrip("\\/") + "\\"
-    rows = conn.execute(
-        """SELECT id, path FROM files
-           WHERE gone_at IS NULL AND title_id = ? AND lower(substr(path, 1, ?)) = lower(?)""",
-        (home.title_id, len(inside), inside),
-    ).fetchall()
-    paths = [(row["id"], PureWindowsPath(row["path"])) for row in rows]
+def _known(row: sqlite3.Row) -> FileFacts:
+    """A file as its record has it: what its name says, and how long it is."""
+    path = PureWindowsPath(row["path"])
+    minutes = row["duration"] / 60 if row["duration"] else None
+    return FileFacts(row["id"], path, _read(path, minutes), minutes)
+
+
+@lru_cache(maxsize=4096)
+def _read(path: PureWindowsPath, minutes: float | None) -> ParsedName:
+    """A file's name, read once: each of a show's groups looks at the files beside its own."""
+    return parse_name(path, minutes)
+
+
+def _by_their_folders(group: Group, show: Show, names: Mapping[int, str]) -> list[Group]:
+    """A group as one for each folder that's called as a season of its show and says nothing of
+    the show ("Outer Isles\\The Harbour Line - 05"), by the seasons' own names (`names`), and one
+    for the files that aren't in any."""
+    if group.season_name or not names:
+        return [group]
+    shows = (show.title, show.original_title)
+    parts: dict[str | None, list[FileFacts]] = defaultdict(list)
+    for facts in group.files:
+        folder = facts.parsed.folder_title
+        apart = folder and _season(facts.parsed) is None and a_number(folder) is None
+        called = apart and folder and seasons_called(folder, names, *shows)
+        parts[folder if called else None].append(facts)
     return [
-        FileFacts(file_id, path, parse_name(path), None)
-        for file_id, path in paths
-        if str(path.parent.parent).casefold() == str(release).casefold()
+        replace(group, files=tuple(files), season_name=folder) for folder, files in parts.items()
     ]
 
 
-def _which_episode(entry: Entry, number: int | None, season: int | None) -> str:
-    """What the owner is asked when a file can't be placed: its number, and its season when its
-    name or folder gives one ("The Harbour Line has no season 3 episode 5")."""
+def _as_its_season(
+    conn: sqlite3.Connection, group: Group, show: Show, names: Mapping[int, str]
+) -> Group | None:
+    """A group as the season of its show it's named for, by the season's own name as TMDB gives it
+    (`names`), or its number: "The Harbour Line\\02 - Outer Isles", "The Harbour Line\\2". None
+    when it names none, its files say their season themselves, or their numbers run past the
+    season's: then they count on through the show."""
+    if all(_season(facts.parsed) is not None for facts in group.files):
+        return None
+    shows = (show.title, show.original_title)
+    said = season_words(group, *shows)
+    season = season_called(said, names, *shows) if said else None
+    return _as_called(conn, group, show, season, said) if said and season else None
+
+
+def _as_called(
+    conn: sqlite3.Connection,
+    group: Group,
+    show: Show,
+    season: int,
+    said: str,
+    title: str | None = None,
+) -> Group | None:
+    """A group as the season of a show it's called (`said`), by its files' numbers, which are the
+    season's; or, called by the season's own name and not its number, a whole series', that
+    starts with it and goes on into the seasons after it ("The Harbour Line Storm Quest - 104").
+    With `title`, it's looked up by the show's. None when they're neither."""
+    numbers = _numbers_with(conn, group)
+    if _fits(numbers, show, season):
+        return as_season(group, season, title)
+    if a_number(said) is None and goes_on_from(numbers, show, season):
+        return as_season(group, season, title, goes_on=True)
+    return None
+
+
+def _numbers_with(conn: sqlite3.Connection, group: Group) -> set[int]:
+    """The numbers of a group's files that give no season, and of those kept with them under the
+    same name."""
+    folders = {facts.path.parent for facts in group.files}
+    titles = {normalize(facts.parsed.title or "") for facts in group.files}
+    return {
+        number
+        for facts in _in_parts(conn, group.files)
+        if facts.path.parent in folders
+        and normalize(facts.parsed.title or "") in titles
+        and facts.parsed.kind is Kind.EPISODE
+        and _season(facts.parsed) is None
+        and (number := facts.parsed.episode_end or facts.parsed.episode) is not None
+    }
+
+
+def _fits(numbers: Collection[int], show: Show, season: int) -> bool:
+    """Whether numbers can be those of one of a show's seasons: from 1 in it, or counted through
+    the show."""
+    before = sum(1 for episode in show_episodes(show) if episode.season < season)
+    size = len(show.season(season))
+    return any(all(first < number <= first + size for number in numbers) for first in (0, before))
+
+
+def _not_counted_on(
+    conn: sqlite3.Connection, group: Group, show: Show, names: Mapping[int, str]
+) -> set[int]:
+    """The episodes named for a show's parts whose numbers don't say where in the show they are
+    (see counted_on), told by every video in their folders and the ones beside them. A folder
+    that only may be a part's, by its name ("The Harbour Line\\Outer\\The Harbour Line - 05"),
+    counts as one when the show's seasons have names of their own (`names`)."""
+    files = group.files
+    listed = any(list_number(facts.path.parent.name) is not None for facts in files)
+    named = listed or have_names(names, show.title, show.original_title)
+    if group.season_name and not named:
+        return set()
+    counted = counted_on(_in_parts(conn, files), show, names)
+    return {
+        facts.id
+        for facts in files
+        if facts.parsed.kind is Kind.EPISODE and _season(facts.parsed) is None
+    } - counted
+
+
+def _in_parts(conn: sqlite3.Connection, files: Sequence[FileFacts]) -> list[FileFacts]:
+    """Files with every other video in their folders and the ones beside those."""
+    known = {facts.id: facts for facts in files}
+    for folder in {facts.path.parent.parent for facts in files}:
+        inside = str(folder).rstrip("\\/") + "\\"
+        rows = conn.execute(
+            """SELECT id, path, duration FROM files
+               WHERE gone_at IS NULL AND lower(substr(path, 1, ?)) = lower(?)""",
+            (len(inside), inside),
+        ).fetchall()
+        for row in rows:
+            within = PureWindowsPath(row["path"]).parent.parent
+            if str(within).casefold() == str(folder).casefold() and row["id"] not in known:
+                known[row["id"]] = _known(row)
+    return list(known.values())
+
+
+def _of_its_own(
+    conn: sqlite3.Connection, part: Group, show: Show, names: Mapping[int, str], other: bool
+) -> bool:
+    """Whether files in a folder of a show's are its episodes, whatever the folder is called: by
+    their own titles, or, unless an`other` title may be called so, by numbers that count through
+    the show, in a folder with a word of a season's name ("Outer\\125", by `names`) or on from
+    the folders beside it."""
+    if by_titles(part.files, {}, show).titled:
+        return True
+    if other:
+        return False
+    given = [facts.parsed for facts in part.files if _season(facts.parsed) is not None]
+    if len(given) == len(part.files):  # "The Harbour Line\\Outer (Season 2)"
+        return all(place(parsed, show) is not None for parsed in given)
+    beside, ids = _in_parts(conn, part.files), {facts.id for facts in part.files}
+    called = seasons_called(part.season_name or "", names, show.title, show.original_title)
+    return ids <= (counted_on(beside, show, names) if called else run_on(beside))
+
+
+def _as_chosen(facts: FileFacts, entry: Entry, kind: Kind) -> FileFacts:
+    """A file as the kind the owner says it is: a film's part ("The Harbour Line - Part 2") as an
+    episode of the series called so is its second."""
+    told = told_in_parts(facts.parsed, facts.path.stem) if kind is Kind.EPISODE else None
+    called = told.best_title if told else None
+    if told and called and any(after_name(called, title) == "" for title in entry.titles):
+        return replace(facts, parsed=told)
+    return replace(facts, parsed=replace(facts.parsed, kind=kind))
+
+
+def _going_along(
+    files: list[FileFacts], file_id: int, entry: Entry, *, film: bool
+) -> list[FileFacts]:
+    """Of files that look the same, those one choice can be for, made for `file_id`: a show's list
+    says where each goes, but a film, or a show of one episode, is that one file, with any other
+    pieces of it."""
+    first = next((facts.parsed for facts in files if facts.id == file_id), None)
+    if first is None:
+        return []
+    if film or entry.episodes == 1:
+        return [f for f in files if f.id == file_id or pieces_of_one(first, f.parsed)]
+    return files
+
+
+def _numbered(facts: FileFacts, episode: int) -> FileFacts:
+    """A file with the number the owner gives it: a special's is one of season 0's."""
+    parsed = replace(facts.parsed, episode=episode, episode_end=None)
+    if parsed.kind is Kind.SPECIAL:
+        parsed = replace(parsed, season=0)
+    return replace(facts, parsed=parsed)
+
+
+def _season_told(facts: FileFacts, chosen: _Chosen) -> int | None:
+    """The season the owner gives a file: theirs, and the others' that look the same whose names
+    (and folders) say none of their own. Only an episode has one: a special's is 0."""
+    if chosen.season is None or facts.parsed.kind is not Kind.EPISODE:
+        return None
+    if facts.id == chosen.file_id:
+        return chosen.season
+    return chosen.season if chosen.alike and _season(facts.parsed) is None else None
+
+
+def _which_episode(
+    entry: Entry,
+    home: _Home,
+    parsed: ParsedName,
+    number: int | None,
+    told: int | None,
+    unsaid: bool,
+) -> str:
+    """What to ask the owner about a file Maku can't place as their choice says: its number, and
+    its season when they gave one (`told`), its name or folder gives one ("The Harbour Line has no
+    season 3 episode 5"), or its number is one of a part's of the show and nothing says which part
+    (`unsaid`)."""
     if number is None:
         return "Which episode is it? Maku can't tell from its name."
+    show, season = home.show, _season(parsed)
+    if show is not None and told is not None:
+        held = show.season(told)
+        if held:
+            count = "1 episode" if len(held) == 1 else f"{len(held)} episodes"
+            return f"Which episode is it? Season {told} of {show.title} has {count}."
+    if show is not None and (told is not None or unsaid):
+        return f"Which season is it? {show.title} has {_seasons(show.seasons)}."
     if season:
         return f"Which episode is it? {entry.title} has no season {season} episode {number}."
     return f"Which episode is it? {entry.title} has no episode {number}."
-
-
-def _which_in_season(show: Show, number: int | None, season: int) -> str:
-    """What the owner is asked when the season they gave doesn't hold the episode."""
-    if number is None:
-        return "Which episode is it? Maku can't tell from its name."
-    held = show.season(season)
-    if not held:
-        return f"Which season is it? {show.title} has {_seasons(show.seasons)}."
-    count = "1 episode" if len(held) == 1 else f"{len(held)} episodes"
-    return f"Which episode is it? Season {season} of {show.title} has {count}."
 
 
 def _seasons(numbers: Sequence[int]) -> str:
@@ -859,26 +1551,89 @@ def due(row: sqlite3.Row, now: datetime) -> bool:
     return now - datetime.fromisoformat(checked) >= every
 
 
-def _clashes(files: Sequence[FileFacts], placements: dict[int, Placement | None]) -> set[int]:
+def _by_own_name(facts: FileFacts, *, numbered: bool) -> FileFacts | None:
+    """A series' special read by its own name alone: the release's count of its specials
+    ("Special 05", or "03" in a specials folder) says nothing of the entry's. With `numbered`,
+    the number the name ends with is no part of it: "The Long Crossing 2" is the second of "The
+    Long Crossing". None for a file without such a name, or such a number."""
+    title, number = facts.parsed.episode_title or "", None
+    if numbered:
+        cut = last_piece(title, counted=True)
+        if cut is None and (last := _LAST_NUMBER.search(title)):
+            cut = title[: last.start()], int(last["number"])
+        if cut is None:
+            return None
+        title, number = cut
+    if facts.parsed.kind is not Kind.SPECIAL or not title_words(title):
+        return None
+    parsed = replace(
+        facts.parsed,
+        season=None,
+        folder_season=None,
+        episode=number,
+        episode_end=None,
+        episode_title=title,
+    )
+    return replace(facts, parsed=parsed)
+
+
+_LAST_NUMBER = re.compile(r"(?<=[^\W\d_])\s+(?P<number>\d{1,2})$")
+
+
+def _taken(its: _Settled, settled: Mapping[int, _Settled]) -> bool:
+    """Whether another file is where this one would go: it stays with neither then."""
+    if its.where is None:
+        return False
+    spot = (its.home.title_id, its.where.season, its.where.episode)
+    return any(
+        (other.home.title_id, other.where.season, other.where.episode) == spot
+        for other in settled.values()
+        if other.where is not None
+    )
+
+
+def _clashes(files: Sequence[FileFacts], told: Told, show: Show | None) -> set[int]:
     """Files placed on the same episode though their own numbers differ: one of them is placed
-    wrongly, so neither is trusted. Copies of one episode carry the same numbers, and stay; a
-    daily show's, named by the day it aired, carries the numbers of that day's episode."""
+    wrongly, so neither is trusted. Copies of one episode carry the same numbers, and stay, and
+    so do the copies two folders number their own ways, when their own titles say what they are,
+    and the pieces of an episode in several files. A daily show's episode, named by the day it
+    aired, carries the numbers of that day's."""
+    stories = {
+        (e.season, e.number): Story(e.title, e.minutes, special=e.season == 0)
+        for e in (show.episodes if show is not None else ())
+    }
     by_spot: dict[tuple[int, int], list[FileFacts]] = defaultdict(list)
     for facts in files:
-        where = placements.get(facts.id)
+        where = told.places.get(facts.id)
         if where is not None:
             by_spot[(where.season, where.episode)].append(facts)
     clashing: set[int] = set()
-    for (season, episode), together in by_spot.items():
-        numbers = {
-            (season, episode, None)
-            if f.parsed.aired is not None and f.parsed.episode is None
-            else (_season(f.parsed), f.parsed.episode, f.parsed.part)
-            for f in together
-        }
-        if len(numbers) > 1:
-            clashing.update(f.id for f in together)
+    for spot, together in by_spot.items():
+        there = {facts.id: File(facts.path, facts.minutes) for facts in together}
+        pieces = pieces_of(there, stories.get(spot) or Story(special=spot[0] == 0))
+        by_piece: dict[int | None, list[FileFacts]] = defaultdict(list)
+        for facts in together:
+            by_piece[pieces.get(facts.id)].append(facts)
+        for same in by_piece.values():
+            untitled = [facts for facts in same if facts.id not in told.titled]
+            folders = {facts.path.parent for facts in same}
+            for held in (untitled, *([f for f in same if f.path.parent == at] for at in folders)):
+                if len({_its_numbers(facts.parsed, spot) for facts in held}) > 1:
+                    clashing.update(facts.id for facts in held)
     return clashing
+
+
+def _its_numbers(
+    parsed: ParsedName, spot: tuple[int, int]
+) -> tuple[int | None, int | None, int | None]:
+    """The season, the number and the part a name gives, for a file placed at `spot`. One that
+    gives no season gives the spot's when its number is that one's: "Glass Orchard - 05"."""
+    if parsed.aired is not None and parsed.episode is None:
+        return (*spot, None)
+    season = _season(parsed)
+    if season is None and parsed.episode == spot[1]:
+        season = spot[0]
+    return season, parsed.episode, parsed.part
 
 
 def _season(parsed: ParsedName) -> int | None:
@@ -893,15 +1648,7 @@ def _facts(conn: sqlite3.Connection, file_ids: Sequence[int]) -> list[FileFacts]
         f"SELECT id, path, duration FROM files WHERE id IN ({marks}) AND gone_at IS NULL",  # noqa: S608 - only question marks
         tuple(file_ids),
     ).fetchall()
-    return [
-        FileFacts(
-            row["id"],
-            PureWindowsPath(row["path"]),
-            parse_name(PureWindowsPath(row["path"])),
-            row["duration"] / 60 if row["duration"] else None,
-        )
-        for row in rows
-    ]
+    return [_known(row) for row in rows]
 
 
 def _to_identify(conn: sqlite3.Connection) -> tuple[list[FileFacts], list[tuple[int, Kind]]]:
@@ -915,14 +1662,11 @@ def _to_identify(conn: sqlite3.Connection) -> tuple[list[FileFacts], list[tuple[
     ).fetchall()
     files: list[FileFacts] = []
     others: list[tuple[int, Kind]] = []
-    for row in rows:
-        path = PureWindowsPath(row["path"])
-        parsed = parse_name(path)
-        if parsed.kind is Kind.EXTRA or not parsed.best_title:
-            others.append((row["id"], parsed.kind))
-            continue
-        minutes = row["duration"] / 60 if row["duration"] else None
-        files.append(FileFacts(row["id"], path, parsed, minutes))
+    for facts in map(_known, rows):
+        if facts.parsed.kind is Kind.EXTRA or not facts.parsed.best_title:
+            others.append((facts.id, facts.parsed.kind))
+        else:
+            files.append(facts)
     return files, others
 
 
@@ -931,7 +1675,10 @@ def _mark_unlookable(
 ) -> None:
     with conn:
         conn.executemany(
-            "UPDATE files SET matched = ?, identified_at = ? WHERE id = ?",
+            """UPDATE files SET title_id = NULL, season = NULL, episode = NULL,
+                      episode_end = NULL, matched = ?, confidence = NULL, guesses = NULL,
+                      identified_at = ?
+               WHERE id = ?""",
             [
                 ("extra" if kind is Kind.EXTRA else "none", stamp, file_id)
                 for file_id, kind in others
@@ -939,30 +1686,23 @@ def _mark_unlookable(
         )
 
 
-def _place(
-    conn: sqlite3.Connection,
-    facts: FileFacts,
-    home: _Home,
-    best: Guess,
-    where: Placement | None,
-    ranked: list[Guess],
-    stamp: str,
-) -> None:
+def _place(conn: sqlite3.Connection, facts: FileFacts, found: _Settled, stamp: str) -> None:
     """A file matched surely: its title, entry and place there (none for a film). Part of the
     caller's transaction."""
+    where = found.where
     conn.execute(
         """UPDATE files SET title_id = ?, entry_id = ?, season = ?, episode = ?,
                   episode_end = ?, matched = 'sure', confidence = ?, guesses = ?,
                   identified_at = ?
            WHERE id = ? AND pinned = 0""",
         (
-            home.title_id,
-            best.entry.id,
+            found.home.title_id,
+            found.best.entry.id,
             where.season if where else None,
             where.episode if where else None,
             where.last if where else None,
-            best.confidence,
-            _guesses_json(ranked),
+            found.best.confidence,
+            _guesses_json(found.ranked),
             stamp,
             facts.id,
         ),
@@ -970,26 +1710,31 @@ def _place(
 
 
 def _mark_unsure(
-    conn: sqlite3.Connection,
-    files: Iterable[FileFacts],
-    ranked: list[Guess],
-    stamp: str,
-    *,
-    commit: bool = True,
+    conn: sqlite3.Connection, files: Iterable[FileFacts], ranked: list[Guess], stamp: str
 ) -> None:
+    """Files left for the owner, with the guesses. Part of the caller's transaction."""
     state = "unsure" if ranked else "none"
-    rows = [
-        (state, ranked[0].confidence if ranked else None, _guesses_json(ranked), stamp, f.id)
-        for f in files
-    ]
-    sql = """UPDATE files SET title_id = NULL, season = NULL, episode = NULL, episode_end = NULL,
-                    matched = ?, confidence = ?, guesses = ?, identified_at = ?
-             WHERE id = ? AND pinned = 0"""
-    if commit:
-        with conn:
-            conn.executemany(sql, rows)
-    else:
-        conn.executemany(sql, rows)
+    conn.executemany(
+        """UPDATE files SET title_id = NULL, season = NULL, episode = NULL, episode_end = NULL,
+                  matched = ?, confidence = ?, guesses = ?, identified_at = ?
+           WHERE id = ? AND pinned = 0""",
+        [
+            (state, ranked[0].confidence if ranked else None, _guesses_json(ranked), stamp, f.id)
+            for f in files
+        ],
+    )
+
+
+def _mark_refused(conn: sqlite3.Connection, group: Group, ranked: list[Guess]) -> int:
+    """Files TMDB refused to look up: the next scan asks again. Until then those without a match
+    wait for the owner too. Returns how many do."""
+    waiting = ("unsure" if ranked else "none", ranked[0].confidence if ranked else None)
+    with conn:
+        return conn.executemany(
+            """UPDATE files SET matched = ?, confidence = ?, guesses = ?
+               WHERE id = ? AND matched IS NULL""",
+            [(*waiting, _guesses_json(ranked), facts.id) for facts in group.files],
+        ).rowcount
 
 
 def _guesses_json(ranked: list[Guess]) -> str:
@@ -1011,11 +1756,17 @@ def _guesses_json(ranked: list[Guess]) -> str:
     )
 
 
+def _starts_with(name: str, entry: Entry) -> bool:
+    """Whether a name is one of an entry's with more after it."""
+    return any(after_name(name, title) for title in entry.titles)
+
+
+def _less_sure(ranked: list[Guess], than: int) -> list[Guess]:
+    """Guesses for the owner to look at, however well they fit."""
+    return [replace(each, confidence=min(each.confidence, than - 1)) for each in ranked]
+
+
 def _series_last(ranked: list[Guess]) -> int:
     """Sort key: series first (0), everything else after (1)."""
     best = ranked[0].entry.kind if ranked else None
     return 0 if best is TitleKind.SERIES else 1
-
-
-def _waiting(service: str, error: WebError) -> str:
-    return f"Titles wait for the next scan: {service} couldn't be asked ({error})"

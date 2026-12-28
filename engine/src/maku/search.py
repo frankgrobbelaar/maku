@@ -227,12 +227,12 @@ def _place(row: sqlite3.Row) -> Place:
         return "aside"
     if row["title_id"] is not None:
         return "title"
+    if row["matched"] in ("unsure", "none") and not row["pinned"]:
+        return "match"
     if row["identified_at"] is None:
         return "reading"
     if row["matched"] == "extra":
         return "extra"
-    if row["matched"] in ("unsure", "none") and not row["pinned"]:
-        return "match"
     return "other"
 
 

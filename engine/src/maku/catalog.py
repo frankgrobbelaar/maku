@@ -16,6 +16,9 @@ from maku.web import Send, Service, send
 # Of what a search finds, the most of each kind looked into: the kind the files look like first.
 _FIRST = 5
 _SECOND = 3
+# And for a name the owner typed: they look through them.
+_TYPED_FIRST = 10
+_TYPED_SECOND = 5
 
 
 class NoKeyError(LookupError):
@@ -63,20 +66,37 @@ class Catalog:
             *self.search_kind(text, second, first=False, year=year),
         ]
 
+    def typed(
+        self, text: str, *, films_first: bool = False, year: int | None = None
+    ) -> list[Entry]:
+        """`search` for a name the owner typed: more of what TMDB finds, for them to look
+        through."""
+        first, second = search_order(films_first=films_first)
+        return [
+            *self.search_kind(text, first, year=year, most=_TYPED_FIRST),
+            *self.search_kind(text, second, year=year, most=_TYPED_SECOND),
+        ]
+
     def search_kind(
-        self, text: str, media: Media, *, first: bool = True, year: int | None = None
+        self,
+        text: str,
+        media: Media,
+        *,
+        first: bool = True,
+        year: int | None = None,
+        most: int | None = None,
     ) -> list[Entry]:
         """The shows, or the films, whose names fit `text`, as entries, as TMDB ranks them: as
-        many as the kind the files look like deserves (`first`), fewer of the other. With a
-        `year` (a film's release, a show's first episode), TMDB is asked for that year's, so a
-        film of a name many share is found however far down the rest it comes; when that year
-        has none (a name's year can be a season's or a special's), for any year's."""
+        many as the kind the files look like deserves (`first`), fewer of the other, or `most`.
+        With a `year` (a film's release, a show's first episode), TMDB is asked for that year's,
+        so a film of a name many share is found however far down the rest it comes; when that
+        year has none (a name's year can be a season's or a special's), for any year's."""
         tmdb = self.tmdb()
         hits = tmdb.search(media, text, year) if year is not None else []
         if not hits:
             hits = tmdb.search(media, text)
         found: list[Entry] = []
-        for hit in hits[: _FIRST if first else _SECOND]:
+        for hit in hits[: most or (_FIRST if first else _SECOND)]:
             entry = self._entry(tmdb, media, hit.id)
             if entry is not None:
                 found.append(entry)

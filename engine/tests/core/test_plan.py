@@ -6,6 +6,7 @@ from pathlib import PureWindowsPath
 
 from maku.core.copies import Copy
 from maku.core.media import Audio, MediaInfo, Subtitle, Video
+from maku.core.pieces import Story
 from maku.core.plan import (
     DELETED,
     Change,
@@ -24,11 +25,13 @@ LIBRARY = PureWindowsPath(r"D:\Videos")
 DAY = date(2026, 10, 10)
 
 
-def media(height: int, *, audio: int = 1, subtitles: bool = False) -> MediaInfo:
+def media(
+    height: int, *, audio: int = 1, subtitles: bool = False, minutes: float = 1400 / 60
+) -> MediaInfo:
     video = Video("h264", round(height * 4 / 3), height, Fraction(4, 3), None, 8, False)
     tracks = tuple(Audio("aac", 2, "eng", False) for _ in range(audio))
     subs = (Subtitle("ass", "eng", True, False),) if subtitles else ()
-    return MediaInfo("mkv", 1400.0, height * 500_000, video, tracks, subs)
+    return MediaInfo("mkv", minutes * 60, height * 500_000, video, tracks, subs)
 
 
 def placed(
@@ -357,6 +360,77 @@ def test_the_parts_of_a_film_are_filed_together_not_set_aside():
     assert [c.label for c in changes] == ["Northern Lights · part 1", "Northern Lights · part 2"]
 
 
+def test_the_parts_of_a_special_are_filed_together_and_a_copy_of_one_is_set_aside():
+    def night(part: int) -> EpisodeOf:
+        return EpisodeOf("Quiet Hours", 2015, season=0, episode=2, title="The Train", part=part)
+
+    files = [
+        placed(r"x\The Train - Part 1.avi", night(1)),
+        placed(r"x\The Train - Part 2.avi", night(2)),
+        placed(r"y\The Train CD2.mkv", night(2), media(720)),
+    ]
+
+    changes = plan_tidy(files, LIBRARY, day=DAY).changes
+
+    folder = r"D:\Videos\TV\Quiet Hours (2015)\Season 00\Quiet Hours (2015) - S00E02 - The Train"
+    assert [(c.kind, str(c.target)) for c in changes] == [
+        (ChangeKind.QUARANTINE, r"D:\Maku quarantine\2026-10-10\The Train - Part 2.avi"),
+        (ChangeKind.MOVE, f"{folder} - pt1.avi"),
+        (ChangeKind.MOVE, f"{folder} - pt2.mkv"),
+    ]
+    assert [c.label for c in changes] == [
+        "Quiet Hours · S00E02 · part 2 · duplicate",
+        "Quiet Hours · S00E02 · part 1",
+        "Quiet Hours · S00E02 · part 2",
+    ]
+
+
+def test_a_file_that_may_be_another_part_is_never_set_aside():
+    # Each is half as long as the episode is, and no name says which half.
+    low_tide = [
+        PlacedFile(
+            Copy(LIBRARY / name, media(height, minutes=22)),
+            HARBOUR_2,
+            story=Story("Low Tide", 45),
+        )
+        for name, height in ((r"x\Low Tide dawn.avi", 480), (r"x\Low Tide dusk.mkv", 720))
+    ]
+
+    plan = plan_tidy([placed(r"x\Pilot.avi", HARBOUR_1), *low_tide], LIBRARY, day=DAY)
+
+    assert [c.source.name for c in plan.changes] == ["Pilot.avi"]
+    assert [(path.name, why) for path, why in plan.skipped] == [
+        (
+            "Low Tide dawn.avi",
+            "Maku can't tell if it's a copy of Low Tide dusk.mkv or another part",
+        ),
+        (
+            "Low Tide dusk.mkv",
+            "Maku can't tell if it's a copy of Low Tide dawn.avi or another part",
+        ),
+    ]
+
+
+def test_the_copy_the_owner_chose_stays_even_when_the_other_is_longer():
+    files = [
+        PlacedFile(
+            Copy(LIBRARY / name, media(480, minutes=minutes)),
+            HARBOUR_2,
+            story=Story("Low Tide", 45),
+        )
+        for name, minutes in (("Low Tide.avi", 45), ("Low Tide end.avi", 22))
+    ]
+
+    proposed = plan_tidy(files, LIBRARY, day=DAY).changes
+    chosen = plan_tidy(files, LIBRARY, day=DAY, keep=[files[1].copy.path]).changes
+
+    aside = [
+        next(c.source.name for c in changes if c.kind is ChangeKind.QUARANTINE)
+        for changes in (proposed, chosen)
+    ]
+    assert aside == ["Low Tide end.avi", "Low Tide.avi"]
+
+
 def test_two_titles_of_one_name_and_year_are_never_copies_of_each_other():
     one = EpisodeOf("Signal", 2016, season=1, episode=1, title_id=1)
     other = EpisodeOf("Signal", 2016, season=1, episode=1, title_id=2)
@@ -431,6 +505,24 @@ def test_kept_names_go_into_the_shows_folders_as_they_are():
         r"D:\Videos\Movies\Starfall - Ascent (2015)\starfall ascent.mkv",
         r"D:\Videos\TV\The Harbour Line (2019)\Season 01"
         r"\[GRP] The_Harbour_Line_-_01_(BD_720p).mkv",
+    ]
+
+
+def test_a_kept_name_whose_folder_said_which_part_it_is_says_it_itself():
+    # Out of "CD1" and "CD2", two files of one name would be a film and its copy.
+    film = [MovieOf("Northern Lights", 2004, part=part) for part in (1, 2)]
+    files = [
+        placed(r"Northern Lights (2004)\CD1\Northern Lights.avi", film[0]),
+        placed(r"Northern Lights (2004)\CD2\Northern Lights.avi", film[1]),
+        placed(r"x\The Train (1).avi", EpisodeOf("Quiet Hours", 2015, 0, 2, title="The Train")),
+    ]
+
+    changes = plan_tidy(files, LIBRARY, day=DAY, keep_names=True).changes
+
+    assert [c.target.name for c in changes] == [
+        "Northern Lights - pt1.avi",
+        "Northern Lights - pt2.avi",
+        "The Train (1).avi",
     ]
 
 

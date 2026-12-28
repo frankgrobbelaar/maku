@@ -1841,7 +1841,7 @@
     "/review/{file_id}/search": {
       "get": {
         "summary": "Search Catalog",
-        "description": "TMDB's shows and films for a name, scored against this file.",
+        "description": "TMDB's shows and films for a name, scored against this file as what the owner says it is\n(`kind`).",
         "operationId": "search_catalog_review__file_id__search_get",
         "security": [
           {
@@ -1865,6 +1865,27 @@
             "schema": {
               "type": "string",
               "title": "Q"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "episode",
+                    "movie",
+                    "special"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
             }
           }
         ],

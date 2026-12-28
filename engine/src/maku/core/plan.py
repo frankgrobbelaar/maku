@@ -15,6 +15,7 @@ from maku.core.copies import Copy, choose_copy
 from maku.core.extensions import is_subtitle, is_video
 from maku.core.library import QUARANTINE_FOLDER, skipped_folder
 from maku.core.naming import MAX_PATH, PathTooLongError, episode_path, movie_path, unique_path
+from maku.core.pieces import File, Story, is_copy, told_by_folder
 
 _TOO_LONG = "The new name would be too long for Windows"
 DELETED = "Deleted"  # the reason of a change that set a video aside because the owner deleted it
@@ -29,6 +30,7 @@ class EpisodeOf:
     episode: int
     last_episode: int | None = None
     title: str | None = None
+    part: int | None = None  # one part of an episode that comes in several files
     title_id: int | None = None  # the library's title, when known: two shows of one name differ
 
 
@@ -51,6 +53,8 @@ class PlacedFile:
     identity: Identity
     sidecars: tuple[PurePath, ...] = ()  # subtitles beside it, named after it (see sidecars_of)
     root: PurePath | None = None  # its library folder, which it's filed under (else plan_tidy's)
+    # Its episode or film as TMDB has it, which tells its parts from its copies.
+    story: Story = field(default_factory=Story)
 
 
 def sidecars_of(video: PurePath, names: Iterable[str]) -> tuple[PurePath, ...]:
@@ -110,7 +114,8 @@ def plan_tidy(
     `taken` holds the paths already in use on disk. Every file's current path counts as taken
     too, so a new name never lands on a file that is still there. `keep` holds copies the owner
     chose to keep over the others of the same episode or movie. With `keep_names`, files go into
-    the same folders under the names they have.
+    the same folders under the names they have. Files that may be parts of one video, and no
+    copies of each other, all stay where they are.
     """
     chosen = {str(path).casefold() for path in keep}
     used = {path.casefold() for path in taken} | {str(f.copy.path).casefold() for f in files}
@@ -130,6 +135,11 @@ def plan_tidy(
             why = _lowercase_first(choice.reason)
             if owners := [p for p in group if str(p.copy.path).casefold() in chosen]:
                 kept, why = owners[0], "you chose it"
+            elif doubtful := [p for p in group if p is not kept and not _is_copy(p, kept)]:
+                for placed in group:
+                    path, other = placed.copy.path, (doubtful[0] if placed is kept else kept)
+                    skipped.append((path, _may_be_a_part(path, other.copy.path)))
+                continue
             reason = f"Kept {kept.copy.path.name} instead: {why}"
         own = _claim(kept.sidecars, claimed)  # first, though a dropped copy's name fits them too
         for dropped in group:
@@ -156,7 +166,10 @@ def plan_tidy(
         try:
             target = _target(kept, root)
             if keep_names:
-                target = target.with_name(kept.copy.path.stem + target.suffix)
+                name = kept.copy.path.stem
+                if kept.identity.part and told_by_folder(kept.copy.path, kept.story):
+                    name += f" - pt{kept.identity.part}"  # out of its folder, it says so itself
+                target = target.with_name(name + target.suffix)
         except PathTooLongError:
             skipped.append((kept.copy.path, _TOO_LONG))
             continue
@@ -181,6 +194,22 @@ def plan_tidy(
         moves.extend(going)
     moves.sort(key=lambda change: str(change.target).casefold())
     return Plan(tuple(quarantines + moves), tuple(skipped))
+
+
+def _is_copy(placed: PlacedFile, kept: PlacedFile) -> bool:
+    return is_copy(_file(placed.copy), _file(kept.copy), kept.story, kept.identity.part)
+
+
+def _may_be_a_part(path: PurePath, other: PurePath) -> str:
+    named = other.name if other.name != path.name else f"the one in {other.parent.name}"
+    return f"Maku can't tell if it's a copy of {named} or another part"
+
+
+def _file(copy: Copy) -> File:
+    if copy.media is None:
+        return File(copy.path)
+    seconds = copy.media.duration
+    return File(copy.path, seconds / 60 if seconds else None, copy.media.size)
 
 
 def _hidden(target: PurePath, root: PurePath) -> bool:
@@ -273,6 +302,7 @@ def _target(placed: PlacedFile, library: PurePath) -> PurePath:
                 episode=episode.episode,
                 last_episode=episode.last_episode,
                 title=episode.title,
+                part=episode.part,
                 extension=extension,
             )
         case MovieOf() as movie:
@@ -283,7 +313,7 @@ def _target(placed: PlacedFile, library: PurePath) -> PurePath:
 
 def copy_key(identity: Identity) -> tuple[object, ...]:
     """What makes two files copies of each other: the same episode, or the same movie (or the
-    same part of it). Files with one key are copies."""
+    same part of either). Files with one key are copies."""
     match identity:
         case EpisodeOf() as episode:
             return (
@@ -293,6 +323,7 @@ def copy_key(identity: Identity) -> tuple[object, ...]:
                 episode.season,
                 episode.episode,
                 episode.last_episode,  # a file holding two episodes isn't a copy of one
+                episode.part,
             )
         case MovieOf() as movie:
             return ("movie", movie.title_id or movie.title.casefold(), movie.year, movie.part)
@@ -322,9 +353,10 @@ def _label(identity: Identity) -> str:
             code = f"S{episode.season:02d}E{episode.episode:02d}"
             if episode.last_episode is not None:
                 code += f"-E{episode.last_episode:02d}"
-            return f"{episode.show} · {code}"
+            label = f"{episode.show} · {code}"
         case MovieOf() as movie:
-            return f"{movie.title} · part {movie.part}" if movie.part else movie.title
+            label = movie.title
+    return f"{label} · part {identity.part}" if identity.part else label
 
 
 def _lowercase_first(text: str) -> str:

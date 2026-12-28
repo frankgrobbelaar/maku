@@ -56,6 +56,36 @@ class TestEpisodes:
 
         assert path.name == "Glass Orchard (2012) - S01E01-E02.mkv"
 
+    def test_an_episode_in_several_files_has_its_parts_numbered(self):
+        path = episode_path(
+            LIBRARY,
+            "Quiet Hours",
+            2015,
+            season=0,
+            episode=1,
+            title="Christmas Special",
+            part=2,
+            extension=".avi",
+        )
+
+        assert path.name == "Quiet Hours (2015) - S00E01 - Christmas Special - pt2.avi"
+
+    def test_a_title_is_shortened_before_its_part_is_left_out(self):
+        path = episode_path(
+            LIBRARY,
+            "Quiet Hours",
+            2015,
+            season=0,
+            episode=1,
+            title="The Longest Night " * 20,
+            part=2,
+            extension=".avi",
+        )
+
+        assert path.name.startswith("Quiet Hours (2015) - S00E01 - The Longest Night The")
+        assert path.name.endswith(" - pt2.avi")
+        assert len(str(path)) <= MAX_PATH
+
     def test_specials_go_to_season_00(self):
         path = episode_path(
             LIBRARY,

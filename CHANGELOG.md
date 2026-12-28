@@ -8,6 +8,66 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+### Added
+- A long show's seasons are found however they're named: by number, by a season's own name ("The
+  Harbour Line Outer Isles", or a folder "02 - Outer Isles" in the show's), as a series of their
+  own that runs through several of TMDB's seasons, and by the episodes' own titles when the files
+  call the show something else.
+- Specials are found by their own names, alone, after the show's, or in its folder ("Christmas
+  Special"), and one that comes every year by its year. One file can hold several ("S00E01-E02",
+  or a story TMDB lists in parts), and one special or episode can come in several files ("Part 1"
+  and "Part 2", "CD1" and "CD2"): they play one after the other, and Tidy up names them "- pt1"
+  and "- pt2".
+- A short series named in parts is found ("Tides of the End - Part 1" to "Part 3", "Quiet Hours
+  1of6"). When a film has the same name, the year in the files' names says which it is, and without
+  one Maku asks.
+- A film is looked for among all of its series' films as well, so one numbered in a list ("03 -
+  Starfall - Ascent"), or named by its own title alone in the series' folder, is found.
+- More ways of writing a name are read: "01 - Low Tide" in a season's folder, a title before its
+  number, "the.harbour.line.305" for season 3's fifth episode, "Season Three Episode 4", specials
+  written "The Night Train (TV Special)", season folders in German, French, Spanish and Italian
+  ("Staffel 1", "Saison 1"), the numbers Windows gives files renamed together, and films in "CD1"
+  and "CD2" folders.
+
+### Changed
+- The next scan looks up every video again, except the ones you matched yourself, to put right
+  what Maku missed or mixed up before.
+- "Which title is this?" searches for what you say the file is, an episode, a film or a special,
+  and finds more by the name you type, a season's own name too. A film you pick is for that file
+  and its other parts, not for every file like it. A season you give a whole folder counts on into
+  the next ones when its files do. The show whose folder a video is in is one of its guesses.
+- A long run of episodes reads shorter there: "Episodes 04 to 07 and 09".
+
+### Fixed
+- Tidy up took the parts of a special or an episode for copies of each other, and would have set
+  all but one of them aside. So it did with a film's when their names had more after "CD1" and "CD2",
+  or said "Part One" and "Part Two".
+- When Tidy up can't tell whether a file is a copy of another or a different part of it, both stay
+  where they are, and it says so. The one it would keep may be the shorter, say.
+- Season folders with more than a number in their names, and folders counted from 1 again in each
+  part of a show, put their files into season 1. They go into their own season now, or wait for
+  you when nothing says which it is.
+- A season's folder whose files give the season in their numbers ("Season 1\101") starts with
+  that season's first episode, not the show's 101st.
+- A video of two episodes named "S01E01+02", "S01E01 & E02" or "S01E01 - S01E02" is both of them,
+  not only the first.
+- Two shows' folders called the same ("First Season"), and two films' disc titles, are no longer
+  looked up as one.
+- Films of one series whose names differ by a number are no longer taken for each other, nor
+  numbered films in a folder of films for a series' episodes.
+- Episodes a release numbers its own way go where their own titles say, and a special counted
+  among them goes with the specials.
+- An episode kept twice, once as "S01E05" and once as "05", is a duplicate in Tidy up, and no longer
+  two videos that wait for you.
+- "Quiet Hours (2015) - Summer Special 2" is a special, not episode 2.
+- A trailer or a menu beside a season's episodes ("Trailer 2") is set aside as an extra, and no
+  longer waits for you.
+- Videos named by their place on a disc ("Starfall_t00") are looked up by the folder they're in,
+  not read as episode 1.
+- A year in an episode's name or after its number no longer makes its show a different one.
+- One name TMDB can't answer for no longer leaves every other video waiting for the next scan. It's
+  asked about again then.
+
 ## 1.6.1 - 2026-12-23
 
 ### Fixed

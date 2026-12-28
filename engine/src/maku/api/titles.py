@@ -256,6 +256,15 @@ def one_title(title_id: int, conn: Database) -> TitleDetail:
            ORDER BY f.season, f.episode, f.path""",
         (title_id,),
     ).fetchall()
+    parts = titles.pieces(conn, title_id)  # an episode's "Part Two" plays after "Part One"
+    videos.sort(
+        key=lambda row: (
+            row["season"] is not None,
+            row["season"] or 0,
+            row["episode"] or 0,
+            parts.get(row["id"], 0),
+        )
+    )
     subtitled = beside(Path(row["path"]) for row in videos)
     seen = watched.of_title(conn, title_id)
     show = titles.show_of(conn, title_id)

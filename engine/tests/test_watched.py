@@ -75,6 +75,54 @@ def test_two_copies_of_an_episode_are_one_step(conn: sqlite3.Connection, shelf: 
     assert (going.video.episode, going.up_next) == (3, True)
 
 
+def test_an_episode_in_two_files_goes_on_with_its_second(conn: sqlite3.Connection, shelf: None):
+    with conn:
+        conn.execute(
+            """INSERT INTO files (id, folder_id, path, size, modified, found_at, seen_at, probe,
+                                  duration, title_id, season, episode)
+               SELECT 9, folder_id, path || ' - Part 1.mkv', size, modified, found_at, seen_at,
+                      probe, duration, 1, 1, 2
+               FROM files WHERE id = 2"""
+        )
+        conn.execute("UPDATE files SET path = path || ' - Part 2.mkv' WHERE id = 2")
+    watched.note(conn, 9, 1440, 1440, "2026-10-18T10:00:00+00:00")  # its first, seen
+
+    [going] = watched.continuing(conn)
+
+    assert (going.video.file_id, going.up_next) == (2, True)
+    assert [each.episode for each in going.following] == [3]
+
+
+def test_a_whole_episode_and_its_parts_are_one_step(conn: sqlite3.Connection, shelf: None):
+    with conn:
+        conn.execute("UPDATE files SET id = 7 WHERE id = 2")  # found after its parts
+        for file_id, part in ((5, 1), (6, 2)):
+            conn.execute(
+                """INSERT INTO files (id, folder_id, path, size, modified, found_at, seen_at,
+                                      probe, duration, title_id, season, episode)
+                   SELECT ?, folder_id, ?, size, modified, found_at, seen_at, probe, 720, 1, 1, 2
+                   FROM files WHERE id = 7""",
+                (file_id, f"Starfall - S01E02 - Part {part}.mkv"),
+            )
+    watched.note(conn, 1, 1440, 1440, "2026-10-18T09:00:00+00:00")
+
+    [going] = watched.continuing(conn)
+    assert (going.video.file_id, [each.file_id for each in going.following]) == (7, [3])
+
+    watched.note(conn, 7, 1440, 1440, "2026-10-18T10:00:00+00:00")  # the whole of it, seen
+    [going] = watched.continuing(conn)
+    assert going.video.file_id == 3
+
+    watched.mark(conn, [7], watched=False, now="2026-10-18T10:30:00+00:00")
+    watched.note(conn, 5, 720, 720, "2026-10-18T11:00:00+00:00")  # and its first part instead
+    [going] = watched.continuing(conn)
+    assert (going.video.file_id, [each.file_id for each in going.following]) == (6, [3])
+
+    watched.note(conn, 6, 720, 720, "2026-10-18T12:00:00+00:00")
+    [going] = watched.continuing(conn)
+    assert going.video.file_id == 3
+
+
 def test_played_again_a_watched_video_stays_watched(conn: sqlite3.Connection, shelf: None):
     watched.note(conn, 1, 1400, 1440, "2026-10-18T10:00:00+00:00")
     watched.note(conn, 1, 300, 1440, "2026-10-18T11:00:00+00:00")

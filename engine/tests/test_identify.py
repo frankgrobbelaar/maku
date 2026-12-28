@@ -1,9 +1,12 @@
 """Identifying the library, the scan's third stage, with TMDB stood in for (tests/services.py)."""
 
 import json
+import shutil
 import sqlite3
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -13,7 +16,9 @@ from maku.identify import Identifier, UnplacedError
 from maku.library import find_files, folders, read_file, unread
 from maku.titles import franchises
 from maku.tmdb import API as TMDB
+from maku.web import Reply, WebError
 from tests.fake_ffprobe import REPORT
+from tests.fake_web import Asked, FakeWeb, reply
 from tests.services import HARBOUR_1985, NAMESAKES, internet, with_key
 from tests.shelf import NOW, identify, library
 from tests.tmdb_data import tv_details
@@ -100,6 +105,32 @@ def test_a_show_numbered_straight_through_lands_in_its_seasons(
     }
 
 
+@pytest.mark.parametrize(
+    ("names", "at"),
+    [
+        (["Downloads/glass.orchard.205.hdtv.xvid-lol.avi"], [(2, 5)]),
+        (
+            [f"TV/Glass Orchard/Glass Orchard {n}.avi" for n in (101, 102, 103, 201, 202, 203)],
+            [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3)],
+        ),
+        ([f"TV/Glass Orchard/Glass Orchard {n}.avi" for n in (109, 110)], [(1, 9), (1, 10)]),
+    ],
+)
+def test_a_number_can_give_the_season_and_the_episode_in_one(
+    keyed: DataPaths,
+    conn: sqlite3.Connection,
+    root: Path,
+    names: list[str],
+    at: list[tuple[int, int]],
+):
+    library(conn, root, names, minutes=45)
+
+    identify(keyed, conn, internet())
+
+    found = placed(conn)
+    assert [found[Path(name).name][-2:] for name in names] == at
+
+
 def test_a_show_is_found_by_a_name_tmdb_knows_it_by_in_another_language(
     keyed: DataPaths, conn: sqlite3.Connection, root: Path
 ):
@@ -110,6 +141,17 @@ def test_a_show_is_found_by_a_name_tmdb_knows_it_by_in_another_language(
     assert placed(conn) == {
         "La Ligne du Port - S01E02.mkv": ("sure", "The Harbour Line", "series", 1, 2)
     }
+
+
+def test_a_show_is_found_with_two_of_its_words_written_as_one(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    library(conn, root, ["Downloads/The.Harbourline.S02E03.1080p.WEB-DL-GRP.mkv"], minutes=45)
+
+    done = identify(keyed, conn, internet())
+
+    assert list(placed(conn).values()) == [("sure", "The Harbour Line", "series", 2, 3)]
+    assert done.unsure == 0
 
 
 def test_a_film_is_its_own_title(keyed: DataPaths, conn: sqlite3.Connection, root: Path):
@@ -224,6 +266,21 @@ def test_a_film_a_show_shares_its_name_with_is_offered_but_not_taken(
     assert json.loads(row["guesses"])[0]["entryId"] < 0  # films' entries are negative
 
 
+def test_a_special_numbered_past_a_short_shows_episodes_holds_up_none_of_them(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    # It has six episodes, and no such special.
+    names = ("Quiet Hours - S00E07.mkv", "Quiet Hours - S01E01.mkv")
+    library(conn, root, [f"Quiet Hours/{name}" for name in names])
+
+    identify(keyed, conn, internet())
+
+    assert placed(conn) == {
+        names[0]: ("unsure", None, None, None, None),
+        names[1]: ("sure", "Quiet Hours", "series", 1, 1),
+    }
+
+
 def test_extras_are_marked_and_never_looked_up(
     keyed: DataPaths, conn: sqlite3.Connection, root: Path
 ):
@@ -234,6 +291,24 @@ def test_extras_are_marked_and_never_looked_up(
 
     assert placed(conn) == {"starfall-sample.mkv": ("extra", None, None, None, None)}
     assert web.asked == []
+
+
+def test_a_trailer_taken_for_an_episode_once_leaves_its_title_when_looked_up_again(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = ["The Harbour Line - S01E01.mkv", "Trailer 2.mkv"]
+    library(conn, root, [f"TV/The Harbour Line (2019)/Season 01/{name}" for name in names])
+    identify(keyed, conn, internet())
+    with conn:  # as an earlier Maku had it
+        conn.execute(
+            """UPDATE files SET matched = 'sure', confidence = 95, season = 1, episode = 2,
+                      title_id = (SELECT id FROM titles), identified_at = NULL
+               WHERE path LIKE '%Trailer 2.mkv'"""
+        )
+
+    identify(keyed, conn, internet())
+
+    assert placed(conn)["Trailer 2.mkv"] == ("extra", None, None, None, None)
 
 
 def test_offline_the_files_wait_for_the_next_scan(
@@ -248,6 +323,137 @@ def test_offline_the_files_wait_for_the_next_scan(
     assert "Titles wait for the next scan: TMDB couldn't be asked" in str(done.note)
     row = conn.execute("SELECT matched, identified_at FROM files").fetchone()
     assert (row["matched"], row["identified_at"]) == (None, None)
+
+
+def _tmdb_failing(failure: Reply | WebError, *names: str) -> FakeWeb:
+    """The internet, but TMDB answers `failure` to a search for a show by any of these names."""
+    web = internet()
+    answer = cast("Callable[[Asked], object]", web.answers[f"GET {TMDB}/search/tv"])
+
+    def failing(asked: Asked) -> object:
+        if asked.query["query"].casefold() not in names:
+            return answer(asked)
+        if isinstance(failure, WebError):
+            raise failure
+        return failure
+
+    web.answers[f"GET {TMDB}/search/tv"] = failing
+    return web
+
+
+def test_when_tmdb_goes_away_what_it_told_goes_in(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = ("Glass Orchard - S01E01", "Quiet Hours - S01E01", "Zebra Crossing - S01E01")
+    library(conn, root, [f"Downloads/{name}.mkv" for name in names])
+    away = _tmdb_failing(WebError("Maku couldn't reach TMDB."), "quiet hours", "zebra crossing")
+
+    done = identify(keyed, conn, away)
+
+    assert "Titles wait for the next scan: TMDB couldn't be asked" in str(done.note)
+    assert (done.sure, done.unsure) == (1, 0)  # nothing's asked of the owner yet
+    now = placed(conn)
+    assert now["Glass Orchard - S01E01.mkv"] == ("sure", "Glass Orchard", "series", 1, 1)
+    assert now["Quiet Hours - S01E01.mkv"][0] is None
+
+    done = identify(keyed, conn, internet())
+
+    assert (done.sure, done.unsure, done.note) == (1, 1, None)
+    assert placed(conn)["Quiet Hours - S01E01.mkv"] == ("sure", "Quiet Hours", "series", 1, 1)
+
+
+def test_a_name_tmdb_refuses_holds_up_no_other(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = ("A Show Of No Name - S01E01", "Glass Orchard - S01E01", "Quiet Hours - S01E01")
+    library(conn, root, [f"Downloads/{name}.mkv" for name in names])
+    refusing = _tmdb_failing(reply({"success": False}, status=400), "glass orchard")
+
+    done = identify(keyed, conn, refusing)
+
+    assert "TMDB couldn't be asked" in str(done.note)
+    assert (done.sure, done.unsure) == (1, 2)
+    now = placed(conn)
+    assert now["Glass Orchard - S01E01.mkv"][0] == "none"  # the owner can say what it is meanwhile
+    assert now["Quiet Hours - S01E01.mkv"] == ("sure", "Quiet Hours", "series", 1, 1)
+
+    done = identify(keyed, conn, internet())  # the next scan looks it up again
+
+    assert (done.sure, done.unsure, done.note) == (1, 0, None)
+    assert placed(conn)["Glass Orchard - S01E01.mkv"] == ("sure", "Glass Orchard", "series", 1, 1)
+
+
+def test_a_show_tmdb_refuses_holds_up_no_other(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = ("Glass Orchard - S01E01", "Quiet Hours - S01E01")
+    library(conn, root, [f"Downloads/{name}.mkv" for name in names])
+    refusing = internet()
+    refusing.answers[f"GET {TMDB}/tv/4102"] = reply({"status_message": "No."}, status=400)
+
+    done = identify(keyed, conn, refusing)
+
+    assert "TMDB couldn't be asked" in str(done.note)
+    now = placed(conn)
+    assert now["Glass Orchard - S01E01.mkv"][0] == "none"
+    assert now["Quiet Hours - S01E01.mkv"] == ("sure", "Quiet Hours", "series", 1, 1)
+
+
+def test_a_show_whose_episodes_tmdb_refuses_holds_up_no_other(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = ("Glass Orchard - S01E01", "Quiet Hours - S01E01")
+    library(conn, root, [f"Downloads/{name}.mkv" for name in names])
+    refusing = internet()
+    answer = cast("Callable[[Asked], object]", refusing.answers[f"GET {TMDB}/tv/4102"])
+    refusing.answers[f"GET {TMDB}/tv/4102"] = lambda asked: (
+        reply({"status_message": "No."}, status=400)
+        if "season/" in asked.query.get("append_to_response", "")
+        else answer(asked)
+    )
+
+    done = identify(keyed, conn, refusing)
+
+    assert (done.sure, done.unsure) == (1, 1)
+    assert placed(conn)["Glass Orchard - S01E01.mkv"][0] == "unsure"  # the show is its guess
+
+    identify(keyed, conn, internet())
+
+    assert placed(conn)["Glass Orchard - S01E01.mkv"] == ("sure", "Glass Orchard", "series", 1, 1)
+
+
+def test_a_video_that_cant_be_looked_up_again_keeps_its_match(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    library(conn, root, ["Downloads/Glass Orchard - S01E01.mkv"])
+    identify(keyed, conn, internet())
+    with conn:
+        conn.execute("UPDATE files SET identified_at = NULL")  # as a new version may
+    shutil.rmtree(keyed.cache)
+
+    done = identify(
+        keyed, conn, _tmdb_failing(reply({"success": False}, status=400), "glass orchard")
+    )
+
+    assert done.unsure == 0
+    assert placed(conn)["Glass Orchard - S01E01.mkv"] == ("sure", "Glass Orchard", "series", 1, 1)
+
+
+def test_two_series_specials_that_cant_be_looked_up_mean_tmdb_is_away(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    shows = ("Glass Orchard", "Quiet Hours", "The Harbour Line")
+    kinds = ("S01E01", "Special 07 - The Lost Tape")
+    library(conn, root, [f"{show}/{show} - {name}.mkv" for show in shows for name in kinds])
+    unreachable = WebError("Maku couldn't reach TMDB.")
+    away = _tmdb_failing(unreachable, *(f"{show}: the lost tape".casefold() for show in shows))
+
+    done = identify(keyed, conn, away)
+
+    assert "TMDB couldn't be asked" in str(done.note)
+    assert (done.sure, done.unsure) == (2, 0)  # nothing's asked of the owner yet
+    now = [placed(conn)[f"{show} - {name}.mkv"][0] for show in shows for name in kinds]
+    assert now == ["sure", None, "sure", None, None, None]
 
 
 def test_a_file_the_owner_placed_is_left_alone(
@@ -304,6 +510,27 @@ def test_a_special_goes_into_its_shows_season_0(
     )
 
 
+def test_a_special_tmdb_keeps_as_a_show_of_its_own_is_found_by_its_name(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    specials = [f"Special 05 - Fog Bound{piece}" for piece in (" CD1", " CD2", " 2")]
+    names = [f"Quiet Hours - {name}.mkv" for name in ("01", *specials)]
+    library(conn, root, [f"TV/Quiet Hours/{name}" for name in names], minutes=30)
+    details = tv_details(4190, "Quiet Hours: Fog Bound", (1,), first_aired=date(2017, 12, 20))
+    refusing = _tmdb_failing(reply({}, status=400), "quiet hours: fog bound")
+
+    done = identify(keyed, conn, refusing)
+
+    assert (done.sure, done.unsure) == (1, 3)  # its series goes in all the same
+    assert placed(conn)[names[0]] == ("sure", "Quiet Hours", "series", 1, 1)
+
+    identify(keyed, conn, internet(shows={4190: details}))
+
+    now = placed(conn)
+    assert now[names[1]] == now[names[2]] == ("sure", "Quiet Hours: Fog Bound", "series", 1, 1)
+    assert now[names[3]][0] == "unsure"  # it has no second
+
+
 def test_a_special_numbered_otherwise_is_found_by_its_name(
     keyed: DataPaths, conn: sqlite3.Connection, root: Path
 ):
@@ -338,6 +565,7 @@ def test_the_same_episode_named_two_ways_isnt_a_clash(
         [
             "TV/Glass Orchard (2012)/Season 01/05.mkv",
             "TV/Glass Orchard (2012)/Glass Orchard - S01E05.mkv",
+            "TV/Glass Orchard (2012)/Glass Orchard - 05.mkv",
         ],
         minutes=45,
     )
@@ -420,11 +648,14 @@ def test_a_season_or_episode_the_show_doesnt_have_is_asked_about(
         owner.choose(conn, file_id, 4101, Kind.EPISODE, season=4)
     with pytest.raises(UnplacedError) as no_episode:
         owner.choose(conn, file_id, 4101, Kind.EPISODE, episode=12, season=3)
+    with pytest.raises(UnplacedError) as nowhere:
+        owner.choose(conn, file_id, 4101, Kind.EPISODE, episode=99)
 
     assert str(no_season.value) == "Which season is it? The Harbour Line has seasons 1 to 3."
     assert str(no_episode.value) == (
         "Which episode is it? Season 3 of The Harbour Line has 10 episodes."
     )
+    assert str(nowhere.value) == "Which episode is it? The Harbour Line has no episode 99."
     assert placed(conn)["[subs] ep08 final.mkv"][0] != "sure"  # it still waits
 
 

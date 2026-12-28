@@ -9,12 +9,75 @@ from typing import Any
 
 import pytest
 
-from maku.core import names
-from maku.core.names import Kind, ParsedName, film_part, parse_name
+from maku.core import scene
+from maku.core.names import (
+    Kind,
+    ParsedName,
+    counted_as,
+    parse_name,
+    pieces_of_one,
+)
+from maku.core.words import normalize
 
 
 def parsed(path: str) -> ParsedName:
     return parse_name(PureWindowsPath(path))
+
+
+class TestPieces:
+    """An episode, a special or a film in several files, and one of several of a name."""
+
+    @pytest.mark.parametrize(
+        ("name", "piece"),
+        [
+            ("Market Street - The Night of the Flood - Part 2", 2),
+            ("Market Street - The Night of the Flood CD1", 1),
+            ("Market Street - S00E05b - The Tram Returns", 2),
+            ("Market Street - The Night of the Flood (2 of 3)", 2),
+            ("Market Street - The Night of the Flood (2)", None),  # a copy, as often
+            ("Market Street - Special 02", None),
+        ],
+    )
+    def test_a_name_says_which_piece_it_is(self, name: str, piece: int | None):
+        assert parsed(rf"D:\Videos\Market Street\Specials\{name}.mkv").piece == piece
+
+    def test_a_specials_last_number_may_be_its_own_or_the_shows(self):
+        special = parsed(r"D:\Videos\Market Street\Specials\Street Party Special 2.mkv")
+
+        assert (special.kind, special.episode) == (Kind.SPECIAL, 2)
+        assert special.episode_title == "Street Party Special 2"
+        piece = parsed(r"D:\Videos\Market Street\Specials\The Night of the Flood 2 of 3.mkv")
+        assert (piece.episode, piece.piece) == (None, 2)
+        show = parsed(r"D:\Videos\Market Street\Specials\Market Street Special 2.mkv")
+        assert (show.episode, show.episode_title) == (2, None)
+
+    @pytest.mark.parametrize(
+        ("one", "other", "together"),
+        [
+            ("Starfall (1988) CD1", "Starfall (1988) CD2", True),
+            ("Starfall (1988) CD1", "Starfall (1988) CD1", False),
+            ("Starfall (1988) CD1", "Northern Lights (2006) CD2", False),
+            ("Starfall (1988)", "Starfall (1988) CD2", False),
+            ("Market Street - S00E05a", "Market Street - S00E05b", True),
+            ("Market Street - S00E05a", "Market Street - S00E06b", False),
+        ],
+    )
+    def test_which_files_are_pieces_of_one(self, one: str, other: str, together: bool):
+        first, second = (parsed(rf"D:\Videos\Downloads\{name}.mkv") for name in (one, other))
+
+        assert pieces_of_one(first, second) is together
+
+    @pytest.mark.parametrize(
+        ("name", "counted"),
+        [
+            ("Market Street - Street Party Special 2", "street party special"),
+            ("Market Street - The Night of the Flood - Part 2", "the night of the flood"),
+            ("Market Street - The Night of the Flood", "the night of the flood"),
+            ("Market Street - S00E05", ""),  # the release's count, of whatever it is
+        ],
+    )
+    def test_what_several_specials_of_a_release_count(self, name: str, counted: str):
+        assert counted_as(parsed(rf"D:\Videos\Market Street\Specials\{name}.mkv")) == counted
 
 
 @pytest.mark.parametrize(
@@ -379,6 +442,40 @@ class TestExtras:
     @pytest.mark.parametrize(
         "path",
         [
+            r"Starfall (2008)\Trailer.mkv",
+            r"Starfall (2008)\trailer 2.mkv",
+            r"Starfall (2008)\Behind the Scenes.mkv",
+            r"Starfall (2008)\Commentary.mkv",
+            r"Glass Orchard\Season 03\Trailer 2.mkv",
+            r"Glass Orchard\Season 03\Teaser.mkv",
+            r"Glass Orchard\Season 03\Bonus 1.mkv",
+            r"Glass Orchard\Season 03\Deleted Scene 03.mkv",
+            r"Glass Orchard\Season 03\deleted.scenes.1080p.mkv",
+            r"Glass Orchard\Specials\Trailer 2.mkv",
+        ],
+    )
+    def test_a_video_called_by_its_kind_of_extra_alone_is_an_extra(self, path: str):
+        assert parsed(rf"D:\Videos\{path}").kind is Kind.EXTRA
+
+    @pytest.mark.parametrize(
+        ("path", "kind"),
+        [
+            (r"Interview (2007)\Interview.mkv", Kind.MOVIE),  # the film's own name
+            (r"Extras (2005)\Season 1\Extras 02.mkv", Kind.EPISODE),  # and a show's
+            (r"Movies\Comedy\Interview.mkv", Kind.MOVIE),  # a library's folder says nothing
+            (r"Glass Orchard\Season 1\05 - Interview.mkv", Kind.EPISODE),
+            (r"Glass Orchard\Season 1\Interview - S01E05.mkv", Kind.EPISODE),
+            (r"Glass Orchard\Season 1\The Interview.mkv", Kind.EPISODE),
+            (r"Glass Orchard\Specials\Making Of.mkv", Kind.SPECIAL),  # its show may list it
+            (r"Glass Orchard\Specials\Deleted Scenes.mkv", Kind.SPECIAL),
+        ],
+    )
+    def test_but_not_a_film_or_an_episode_called_so(self, path: str, kind: Kind):
+        assert parsed(rf"D:\Videos\{path}").kind is kind
+
+    @pytest.mark.parametrize(
+        "path",
+        [
             r"D:\Videos\Other\Northern Lights (2004).mkv",
             r"D:\Videos\Movies\Shorts\Paper Kites (1999).mkv",
             r"D:\Scenes\The Lantern Keeper (2016).mkv",
@@ -472,7 +569,7 @@ class TestNumberedFilmsAndSpecials:
             r" - A Harbour Christmas (2021 BluRay - 1080p TRI Audio).mkv"
         )
 
-        assert (result.kind, result.title, result.episode_title, result.year) == (
+        assert (result.kind, result.title, result.episode_title, result.dated) == (
             Kind.SPECIAL,
             "The Harbour Line",
             "A Harbour Christmas",
@@ -553,23 +650,6 @@ def test_parsing_from_many_threads_at_once_gives_the_same_answers():
         results = list(pool.map(parsed, paths))
 
     assert {(r.title, r.episode) for r in results} == {("Glass Orchard", 1), ("Market Street", 148)}
-
-
-@pytest.mark.parametrize(
-    ("name", "part"),
-    [
-        ("Northern Lights (2004) CD1", 1),
-        ("Northern.Lights.2004.cd2", 2),
-        ("Northern Lights (2004) - pt1", 1),
-        ("Northern Lights (2004) - Part 2", 2),
-        ("Northern Lights (2004) - disc 2", 2),
-        ("Northern Lights (2004) CD1 (copy)", 1),
-        ("Northern Lights (2004)", None),
-        ("Orbit Station 0083", None),
-    ],
-)
-def test_a_films_part_is_read_from_the_end_of_its_name(name: str, part: int | None):
-    assert film_part(name) == part
 
 
 @pytest.mark.parametrize(
@@ -703,8 +783,12 @@ class TestReleasePacks:
                 "The Harbour Line",
                 Kind.SPECIAL,
             ),
-            # Which of a show's films a bare number is, nothing says: it waits for the owner.
-            (r"D:\Videos\Glass Orchard\Glass Orchard Movies", None, Kind.MOVIE),
+            (
+                r"D:\Videos\Glass Orchard\Glass Orchard Movies",
+                "Glass Orchard Movie 5",
+                Kind.MOVIE,
+            ),
+            # Which film a bare number is in a library's folder, nothing says: it waits.
             (r"D:\Videos\TV Movies", None, Kind.MOVIE),
         ],
     )
@@ -1069,7 +1153,7 @@ class TestSceneNames:
             ),
             (  # the release's folder, its words gone
                 r"D:\Videos\Movies\Paper Kites 1999 DVDRip XviD-GROUP\paper.kites.1999.dvdrip.avi",
-                {"kind": Kind.MOVIE, "title": "paper kites", "folder_title": "Paper Kites"},
+                {"kind": Kind.MOVIE, "title": "Paper Kites", "folder_title": "Paper Kites"},
             ),
             (
                 r"D:\Videos\TV\Quiet.Hours.S02.1080p.BluRay.x264-GROUP\Quiet.Hours.S02E10.mkv",
@@ -1085,6 +1169,20 @@ class TestSceneNames:
         result = parsed(path)
 
         assert {key: getattr(result, key) for key in expected} == expected
+
+    @pytest.mark.parametrize(
+        ("name", "title", "episode"),
+        [
+            ("[Group] Market Street - 0770 [480p][001D1999].mkv", "Market Street", 770),
+            ("[Group]_Market_Street_-_077_[ABCD2001].mkv", "Market Street", 77),
+            ("Market Street - 077 (ABCD2001) [480p].mkv", "Market Street", 77),
+            ("[Group] Starfall [BD 1080p][ABCD2001].mkv", "Starfall", None),
+        ],
+    )
+    def test_a_checksum_holds_no_year(self, name: str, title: str, episode: int | None):
+        result = parsed(rf"D:\Videos\{name}")
+
+        assert (result.title, result.episode, result.year) == (title, episode, None)
 
     @pytest.mark.parametrize(
         "path",
@@ -1127,6 +1225,23 @@ class TestDiscs:
         assert parsed(r"D:\Videos\Starfall (2008)\00000.m2ts").kind is not Kind.DVD
 
 
+@pytest.mark.parametrize(
+    ("name", "own"),
+    [
+        ("Quiet Hours Special 05 - Harbour Party Special II", "Harbour Party Special II"),
+        ("Quiet Hours - Special 05 - A Special Night", "A Special Night"),
+        ("Quiet Hours SP 05 - The Night Train", "The Night Train"),
+        ("Quiet Hours - SP 05", None),
+        ("Quiet Hours Specials 05", None),
+    ],
+)
+def test_a_specials_word_before_its_number_says_what_it_is(name: str, own: str | None):
+    result = parsed(rf"D:\Videos\Quiet Hours\{name}.mkv")
+
+    assert (result.kind, result.title, result.episode) == (Kind.SPECIAL, "Quiet Hours", 5)
+    assert result.episode_title == own
+
+
 def test_a_name_with_only_a_mark_after_its_episode_is_read_without_hanging():
     # anitopy's own search for an episode's title went round forever on these, holding the
     # lock every other name waits on. Read in a child, so a hang fails here and never holds up
@@ -1158,6 +1273,99 @@ def test_a_name_with_only_a_mark_after_its_episode_is_read_without_hanging():
     assert done.stdout.splitlines() == ["Glass Orchard 1"] * len(paths)
 
 
+class TestYearsBesideAnEpisodesCode:
+    @pytest.mark.parametrize(
+        ("name", "year"),
+        [
+            ("Market Street (1997) - S02E01 - Harbour Party Panic.mkv", 1997),
+            ("Market.Street.1997.S02E01.DVDRip.x264-GRP.mkv", 1997),
+            ("Market Street - S02E01 - Harbour Party Panic (1999).mkv", None),
+            ("Market.Street.S02E01.1999.DVDRip.x264-GRP.mkv", None),
+            ("Market Street S02E01 [1999].mkv", None),
+        ],
+    )
+    def test_the_shows_comes_before_it_and_the_episodes_after(self, name: str, year: int | None):
+        result = parsed(rf"D:\Videos\{name}")
+
+        assert (result.title, result.season, result.episode) == ("Market Street", 2, 1)
+        assert result.year == year
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "Market Street - 105 (1999)",
+            "Market Street 105 (1999)",
+            "Market Street 05 (1999)",
+            "Market Street - 105 [1999]",
+            r"Market Street\Market Street - 105 (1999)",
+            r"Market Street\105 (1999)",
+            r"Market Street\105 - The Ledger Hunters (1999)",
+            r"Market Street\Season 1\Market Street - 105 - The Ledger Hunters (1999)",
+        ],
+    )
+    def test_one_after_an_episodes_number_is_its_own_or_its_shows(self, path: str):
+        result = parse_name(PureWindowsPath(rf"D:\Videos\{path}.mkv"), 45)
+
+        number = 5 if " 05 " in path else 105
+        assert (result.kind, result.best_title) == (Kind.EPISODE, "Market Street")
+        assert (result.episode, result.year, result.dated) == (number, None, 1999)
+
+    @pytest.mark.parametrize(
+        ("path", "episode", "title"),
+        [
+            ("Market Street - 05 - Storm of 1999", 5, "Storm of 1999"),
+            ("Market Street - 05 - Storm of 1999 [480p]", 5, "Storm of 1999"),
+            (r"Market Street\05 - Storm of 1999", 5, "Storm of 1999"),
+            (r"Market Street\Season 1\05 - Storm of 1999", 5, "Storm of 1999"),
+            (r"Market Street\Season 1\05 Storm of 1999", 5, "Storm of 1999"),
+            (r"Market Street\Season 1\05 - 1999", 5, "1999"),
+            (r"Market Street\Season 1\Storm of 1999", None, "Storm of 1999"),
+        ],
+    )
+    def test_one_in_an_episodes_title_is_the_titles(self, path: str, episode: int, title: str):
+        result = parse_name(PureWindowsPath(rf"D:\Videos\{path}.mkv"), 45)
+
+        assert (result.kind, result.best_title) == (Kind.EPISODE, "Market Street")
+        assert (result.episode, result.episode_title) == (episode, title)
+        assert (result.year, result.dated) == (None, None)
+
+    def test_an_episode_named_by_its_title_and_its_year(self):
+        path = PureWindowsPath(r"D:\Videos\Market Street\Season 1\A Quiet Operation (1998).mkv")
+
+        result = parse_name(path, 45)
+
+        assert (result.kind, result.episode_title) == (Kind.EPISODE, "A Quiet Operation")
+        assert (result.year, result.dated) == (None, 1998)
+        assert parse_name(path, 75).kind is Kind.MOVIE
+
+    @pytest.mark.parametrize(
+        ("path", "minutes", "title", "year"),
+        [
+            (r"Starfall\01 - Fog Bound (1989)", 78, "Fog Bound", 1989),
+            (
+                r"Market Street\01 - Market Street - The First Movie (1998)",
+                95,
+                "Market Street - The First Movie",
+                1998,
+            ),
+            (r"Market Street\01 - The Runaway Tram (1998)", None, "The Runaway Tram", 1998),
+            ("Lantern Row 0 (2021)", 105, "Lantern Row 0", 2021),
+        ],
+    )
+    def test_a_film_in_a_list_keeps_its_year(
+        self, path: str, minutes: float | None, title: str, year: int
+    ):
+        result = parse_name(PureWindowsPath(rf"D:\Videos\{path}.mkv"), minutes)
+
+        assert (result.kind, result.title, result.year) == (Kind.MOVIE, title, year)
+
+    def test_a_parts_folders_year_is_the_parts(self):
+        folder = r"D:\Videos\Market Street\Outer Isles (1999)"
+
+        assert parsed(rf"{folder}\Market Street - 01.mkv").year is None
+        assert parsed(rf"{folder}\Market Street (1997) - 01.mkv").year == 1997
+
+
 class TestEpisodeCodes:
     """An episode code ("S01E05", "1x05") says which episode a file is, and that it's an
     episode: the words after it are the episode's own title, whatever they say."""
@@ -1168,6 +1376,7 @@ class TestEpisodeCodes:
             ("S01E01 - Pilot.mkv", 1, "Pilot"),
             ("s01e05.720p.hdtv.x264-grp.mkv", 5, None),
             ("1x04 - Low Tide.mkv", 4, "Low Tide"),
+            ("Season 1 Episode 04 - Low Tide.mkv", 4, "Low Tide"),
         ],
     )
     def test_a_code_alone_takes_its_show_from_its_folders(
@@ -1245,6 +1454,763 @@ class TestEpisodeCodes:
         result = parsed(r"D:\Videos\【港の灯】 S01E01.mkv")
 
         assert (result.title, result.season, result.episode) == ("港の灯", 1, 1)
+
+    @pytest.mark.parametrize(
+        ("codes", "last"),
+        [
+            ("S00E01-E03", 3),
+            ("S00E01-03", 3),
+            ("S00E01E02E03", 3),
+            ("S00E01-S00E03", 3),
+            ("S00E01 - S00E03", 3),
+            ("S00E01 + S00E02", 2),
+            ("S00E01+02", 2),
+            ("S00E01 & S00E02", 2),
+            ("S00E01.S00E02", 2),
+            ("0x01-0x02", 2),
+        ],
+    )
+    def test_several_specials_in_one_file(self, codes: str, last: int):
+        result = parsed(
+            rf"D:\Videos\Market Street\Specials\Market Street - {codes} - Marta's Vacation.mkv"
+        )
+
+        assert (result.kind, result.title, result.season) == (Kind.SPECIAL, "Market Street", 0)
+        assert (result.episode, result.episode_end) == (1, last)
+        assert result.episode_title == "Marta's Vacation"
+
+    @pytest.mark.parametrize("name", ["Signal - S01E05-1080p.mkv", "Signal - S01E05-03.mkv"])
+    def test_a_number_that_cant_be_the_last_episode_isnt(self, name: str):
+        result = parsed(rf"D:\Videos\{name}")
+
+        assert (result.season, result.episode, result.episode_end) == (1, 5, None)
+
+    @pytest.mark.parametrize(
+        "name", ["Signal - 13.5.mkv", "Signal - S01E13.5.mkv", "Signal - S01E13.5 - Recap.mkv"]
+    )
+    def test_a_recap_between_two_episodes_is_neither(self, name: str):
+        # "13.5" is the release's own number for a recap: not episode 13, whose copy it'd be.
+        result = parsed(rf"D:\Videos\Signal\{name}")
+
+        assert (result.kind, result.title, result.season, result.episode) == (
+            Kind.SPECIAL,
+            "Signal",
+            None,
+            None,
+        )
+
+
+class TestNamesThatStartWithTheirNumber:
+    """ "01 - Opening Day!": the show's in the folders, and what follows the number
+    is the episode's own title."""
+
+    @pytest.mark.parametrize(
+        ("name", "episode", "own"),
+        [
+            ("05 - Showdown in Lower Quay.mkv", 5, "Showdown in Lower Quay"),
+            ("05 Showdown in Lower Quay.mkv", 5, "Showdown in Lower Quay"),
+            ("05. Showdown in Lower Quay.mkv", 5, "Showdown in Lower Quay"),
+            ("[Group] 05v2 - Showdown in Lower Quay [480p].mkv", 5, "Showdown in Lower Quay"),
+            ("05.Showdown.in.Lower.Quay.480p.mkv", 5, "Showdown in Lower Quay"),
+            ("Episode 05 - Showdown in Lower Quay.mkv", 5, "Showdown in Lower Quay"),
+            ("Ep05 - Showdown in Lower Quay.mkv", 5, "Showdown in Lower Quay"),
+            ("E05 Showdown in Lower Quay.mkv", 5, "Showdown in Lower Quay"),
+            ("05 - The 100th Day.mkv", 5, "The 100th Day"),
+            ("05 - A Sappy Ending.mkv", 5, "A Sappy Ending"),
+            (
+                "05 Market Ranger! Harbour Crisis! Part 1.mkv",
+                5,
+                "Market Ranger! Harbour Crisis! Part 1",
+            ),
+            ("105 - Showdown in Lower Quay.mkv", 105, "Showdown in Lower Quay"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        ("folder", "season"),
+        [
+            (r"Market Street\Season 01", 1),
+            (r"Market Street\Season 01 - First Light", 1),
+            ("Market Street", None),
+        ],
+    )
+    def test_it_is_that_episode_of_its_folders_show(
+        self, folder: str, season: int | None, name: str, episode: int, own: str
+    ):
+        result = parsed(rf"D:\Videos\{folder}\{name}")
+
+        assert (result.kind, result.title, result.best_title) == (
+            Kind.EPISODE,
+            None,
+            "Market Street",
+        )
+        assert (result.folder_season, result.episode, result.episode_title) == (
+            season,
+            episode,
+            own,
+        )
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "01-02 - Market Street Emergency!.mkv",
+            "01+02 - Market Street Emergency!.mkv",
+            "01 & 02 - Market Street Emergency!.mkv",
+            "E01-E02 - Market Street Emergency!.mkv",
+        ],
+    )
+    def test_two_numbers_are_two_episodes(self, name: str):
+        result = parsed(rf"D:\Videos\Market Street\Season 01\{name}")
+
+        assert (result.kind, result.title, result.best_title) == (
+            Kind.EPISODE,
+            None,
+            "Market Street",
+        )
+        assert (result.episode, result.episode_end) == (1, 2)
+        assert result.episode_title == "Market Street Emergency!"
+
+    @pytest.mark.parametrize(
+        "name", ["SP 01 - The Tram Returns.mkv", "SP01 - The Tram Returns.mkv"]
+    )
+    def test_a_specials_word_before_its_number_is_no_title(self, name: str):
+        result = parsed(rf"D:\Videos\Market Street\Specials\{name}")
+
+        assert (result.kind, result.best_title) == (Kind.SPECIAL, "Market Street")
+        assert (result.episode, result.episode_title) == (1, "The Tram Returns")
+
+    @pytest.mark.parametrize("folder", ["Specials", "Season 00", "Market Street Specials"])
+    def test_in_a_folder_of_specials_it_is_a_special(self, folder: str):
+        result = parsed(rf"D:\Videos\Market Street\{folder}\02 - The Tram Returns.mkv")
+
+        assert (result.kind, result.best_title) == (Kind.SPECIAL, "Market Street")
+        assert (result.episode, result.episode_title) == (2, "The Tram Returns")
+
+    @pytest.mark.parametrize(
+        ("path", "title", "episode"),
+        [
+            (r"D:\Videos\91\Season 1\91 - 01.mkv", "91", 1),
+            (r"D:\Videos\91 Nights\91 Nights - 03.mkv", "91 Nights", 3),
+            (r"D:\Videos\Ninety-One Nights\Season 1\91 Nights - 03.mkv", "91 Nights", 3),
+            (r"D:\Videos\07-Pier\07-Pier - 05.mkv", "07-Pier", 5),
+            (r"D:\Videos\3-day Lantern\Season 1\3-day Lantern - 05.mkv", "3-day Lantern", 5),
+        ],
+    )
+    def test_a_show_whose_name_starts_with_a_number_keeps_it(
+        self, path: str, title: str, episode: int
+    ):
+        result = parsed(path)
+
+        assert (result.kind, result.title, result.episode) == (Kind.EPISODE, title, episode)
+
+    @pytest.mark.parametrize(
+        ("name", "kind"),
+        [("01 - Creditless Opening.mkv", Kind.EXTRA), ("02 - Creditless Ending.mkv", Kind.EXTRA)],
+    )
+    def test_an_opening_so_numbered_is_an_extra(self, name: str, kind: Kind):
+        assert parsed(rf"D:\Videos\Market Street\Season 01\{name}").kind is kind
+
+
+class TestNamesWithoutANumber:
+    """A file in a season's or the specials' folder named by its own title alone."""
+
+    def test_in_a_seasons_folder_it_is_an_episode_by_its_title(self):
+        result = parsed(r"D:\Videos\Market Street\Season 01\Showdown in Lower Quay.mkv")
+
+        assert (result.kind, result.best_title, result.folder_season) == (
+            Kind.EPISODE,
+            "Market Street",
+            1,
+        )
+        assert (result.episode, result.episode_title) == (None, "Showdown in Lower Quay")
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "The Tram Returns.mkv",
+            "Market Street - The Tram Returns.mkv",
+            "Market Street The Tram Returns (2000).mkv",
+            "Market.Street.The.Tram.Returns.2000.480p.DVDRip.x264-GRP.mkv",
+        ],
+    )
+    @pytest.mark.parametrize("folder", ["Specials", "Market Street Specials", "TV Specials"])
+    def test_in_a_folder_of_specials_it_is_a_special_by_its_name(self, folder: str, name: str):
+        result = parsed(rf"D:\Videos\Market Street\{folder}\{name}")
+
+        assert (result.kind, result.best_title) == (Kind.SPECIAL, "Market Street")
+        assert (result.episode, result.episode_title) == (None, "The Tram Returns")
+
+    @pytest.mark.parametrize(
+        ("name", "own"),
+        [
+            ("The Night of the Flood - Part 1.mkv", "The Night of the Flood - Part 1"),
+            ("The Night of the Flood - Part 1 of 3.mkv", "The Night of the Flood - Part 1"),
+            ("The Night of the Flood (Part 1).mkv", "The Night of the Flood (Part 1)"),
+            ("The Night of the Flood (Part 1 of 3).mkv", "The Night of the Flood (Part 1)"),
+            ("The Night of the Flood (1).mkv", "The Night of the Flood (1)"),
+            ("The Night of the Flood (2).mkv", "The Night of the Flood (2)"),
+        ],
+    )
+    def test_a_special_in_several_files_keeps_which_one_it_is(self, name: str, own: str):
+        result = parsed(rf"D:\Videos\Market Street\Specials\{name}")
+
+        assert (result.kind, result.best_title) == (Kind.SPECIAL, "Market Street")
+        assert (result.episode, result.episode_title) == (None, own)
+
+    def test_without_a_shows_folder_above_it_keeps_its_name(self):
+        result = parsed(r"D:\Videos\Specials\The Tram Returns.mkv")
+
+        assert (result.kind, result.title, result.episode_title) == (
+            Kind.SPECIAL,
+            "The Tram Returns",
+            None,
+        )
+
+    def test_a_film_in_a_seasons_folder_is_a_film(self):
+        result = parsed(
+            r"D:\Videos\Market Street\Season 02\Market Street - The Movie 2000 (1999).mkv"
+        )
+
+        assert (result.kind, result.year) == (Kind.MOVIE, 1999)
+
+
+class TestFilmNames:
+    """A long series' films, as people name them."""
+
+    @pytest.mark.parametrize(
+        ("name", "title", "aka"),
+        [
+            (
+                "Market Street - The First Movie - The Runaway Tram (1998).mkv",
+                "Market Street - The First Movie - The Runaway Tram",
+                {"Market Street - The First Movie"},
+            ),
+            (
+                "Market Street The First Movie (1998).mkv",
+                "Market Street The First Movie",
+                set[str](),
+            ),
+            (
+                "Market Street - The Movie 2000 (1999).mkv",
+                "Market Street - The Movie 2000",
+                set[str](),
+            ),
+            (
+                "Market Street - The Movie 2000 - The Price of Salt (1999).mkv",
+                "Market Street - The Movie 2000 - The Price of Salt",
+                {"Market Street - The Movie 2000"},
+            ),
+            (
+                "Market Street 3 - The Movie (2000).mkv",
+                "Market Street 3 - The Movie",
+                {"Market Street 3"},
+            ),
+            (
+                "Market Street 3 The Movie - Voices in the Arcade (2000).mkv",
+                "Market Street 3 The Movie - Voices in the Arcade",
+                {"Market Street 3 The Movie"},
+            ),
+            (
+                "Market Street 4Ever - Aurora - Voice of the Deep (2001).mkv",
+                "Market Street 4Ever - Aurora - Voice of the Deep",
+                {"Market Street 4Ever - Aurora", "Market Street 4Ever"},
+            ),
+            (
+                "Market Street the Movie - White - Marta and the Mayor (2011).mkv",
+                "Market Street: White - Marta and the Mayor",
+                {"Market Street the Movie - White - Marta and the Mayor"},
+            ),
+            (
+                "Market Street Movie 14a - White - Marta and the Mayor.mkv",
+                "Market Street: White - Marta and the Mayor",
+                {"Market Street Movie 14a - White - Marta and the Mayor"},
+            ),
+            (
+                "Market Street Movie 03 - 3 - The Movie.mkv",
+                "Market Street: 3 - The Movie",
+                {"Market Street Movie 03 - 3 - The Movie"},
+            ),
+            (
+                "Market Street - M05 - Heroes.mkv",
+                "Market Street: Heroes",
+                {"Market Street - Movie 05 - Heroes"},
+            ),
+            (
+                "Market Street Movie 4 4Ever - Aurora.mkv",
+                "Market Street Movie 4 4Ever - Aurora",
+                {
+                    "Market Street: 4Ever - Aurora",
+                    "Market Street Movie 4",
+                    "Market Street Movie 4 4Ever",
+                },
+            ),
+            (
+                "Glass Orchard - The Movie (2001).mkv",
+                "Glass Orchard",
+                {"Glass Orchard - The Movie"},
+            ),
+            ("Glass Orchard Movie.mkv", "Glass Orchard", {"Glass Orchard Movie"}),
+        ],
+    )
+    def test_a_films_ways_of_being_named(self, name: str, title: str, aka: set[str]):
+        result = parsed(rf"D:\Videos\Movies\{name}")
+
+        assert (result.kind, result.title, result.episode) == (Kind.MOVIE, title, None)
+        assert set(result.aka) == aka
+
+    def test_the_movie_2000_reads_both_ways_without_a_year_after_it(self):
+        # Its name, or The Movie of 2000 ("Glass Orchard - The Movie 2001").
+        result = parsed(r"D:\Videos\Movies\Market Street - The Movie 2000.mkv")
+
+        assert (result.kind, result.title, result.year) == (Kind.MOVIE, "Market Street", 2000)
+        assert "Market Street - The Movie 2000" in result.aka
+
+    def test_a_year_that_ends_a_films_name_may_be_its_names(self):
+        result = parsed(r"D:\Videos\Movies\Market Street 2000.mkv")
+
+        assert (result.kind, result.title, result.year) == (Kind.MOVIE, "Market Street", 2000)
+        assert result.aka == ("Market Street 2000",)
+        assert parsed(r"D:\Videos\Movies\Market Street (2000).mkv").aka == ()
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "01 - Market Street - The First Movie (1998).mkv",
+            "1. Market Street - The First Movie (1998).mkv",
+            "01 Market Street - The First Movie (1998).mkv",
+        ],
+    )
+    @pytest.mark.parametrize("folder", ["Market Street Movies", r"Market Street\Movies", "Movies"])
+    def test_a_lists_number_before_a_film_goes(self, folder: str, name: str):
+        result = parsed(rf"D:\Videos\{folder}\{name}")
+
+        assert (result.kind, result.title, result.year, result.episode) == (
+            Kind.MOVIE,
+            "Market Street - The First Movie",
+            1998,
+            None,
+        )
+
+    @pytest.mark.parametrize(
+        "folder", [r"Market Street\Specials", r"Market Street\Season 00", "Market Street"]
+    )
+    def test_a_number_before_the_movie_is_the_films_wherever_it_is(self, folder: str):
+        result = parsed(rf"D:\Videos\{folder}\Market Street 3 - The Movie (2000).mkv")
+
+        assert (result.kind, result.title, result.year, result.episode) == (
+            Kind.MOVIE,
+            "Market Street 3 - The Movie",
+            2000,
+            None,
+        )
+        fifth = parsed(rf"D:\Videos\{folder}\Market Street - 05 - The Movie.mkv")
+        assert (fifth.kind is Kind.MOVIE, fifth.episode) == (False, 5)
+
+    @pytest.mark.parametrize(
+        ("name", "title"),
+        [
+            ("Market Street - The First Movie (1998)", "Market Street - The First Movie"),
+            (
+                "Market Street Movie 03 - Voices in the Arcade",
+                "Market Street: Voices in the Arcade",
+            ),
+            # It says which film it is, and that's no special's own name.
+            ("The Movie 2000", "Market Street The Movie 2000"),
+            ("The Movie 2000 (1999)", "Market Street The Movie 2000"),
+            ("Market Street The Movie 2000 (1999)", "Market Street The Movie 2000"),
+            ("Movie 1", "Market Street Movie 1"),
+        ],
+    )
+    def test_a_film_kept_with_its_shows_specials_is_a_film(self, name: str, title: str):
+        result = parsed(rf"D:\Videos\Market Street\Specials\{name}.mkv")
+
+        assert (result.kind, result.title, result.episode) == (Kind.MOVIE, title, None)
+        # A special about one, or whose own name has the word, is a special.
+        special = parsed(r"D:\Videos\Market Street\Specials\Market Street Movie Special.mkv")
+        named = parsed(r"D:\Videos\Market Street\Specials\Movie Night With Marta.mkv")
+        assert (special.kind, named.kind) == (Kind.SPECIAL, Kind.SPECIAL)
+
+    def test_a_number_and_a_name_with_no_dash_between(self):
+        result = parsed(r"D:\Videos\Movies\Market Street Movie 02 The Price of Salt.mkv")
+
+        assert (result.kind, result.title) == (
+            Kind.MOVIE,
+            "Market Street Movie 2 The Price of Salt",
+        )
+        assert set(result.aka) == {"Market Street: The Price of Salt", "Market Street Movie 2"}
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Movie 01 - The Runaway Tram.mkv",
+            "M01 - The Runaway Tram.mkv",
+            "01 - The Runaway Tram.mkv",
+        ],
+    )
+    @pytest.mark.parametrize("folder", ["Market Street Movies", r"Market Street\Movies"])
+    def test_a_films_own_name_in_a_shows_folder_of_films(self, folder: str, name: str):
+        # The folders' show is another way it reads, and only that: they needn't name one.
+        result = parsed(rf"D:\Videos\{folder}\{name}")
+
+        assert (result.kind, result.title) == (Kind.MOVIE, "The Runaway Tram")
+        assert "Market Street: The Runaway Tram" in result.aka
+
+    @pytest.mark.parametrize(
+        "folder", [r"Market Street\Movies", "Market Street Movies", "Market Street"]
+    )
+    @pytest.mark.parametrize(
+        ("name", "title"),
+        [
+            ("Movie 1.mkv", "Market Street Movie 1"),
+            ("1 - The First Movie.mkv", "Market Street The First Movie"),
+            ("The First Movie.mkv", "Market Street The First Movie"),
+            ("Movie 02 - The Movie 2000.mkv", "Market Street The Movie 2000"),
+            ("3 - The Movie.mkv", "Market Street 3 - The Movie"),  # its own number, and no list's
+        ],
+    )
+    def test_a_film_told_only_by_its_place_among_a_shows_bears_the_shows_name(
+        self, folder: str, name: str, title: str
+    ):
+        result = parsed(rf"D:\Videos\{folder}\{name}")
+
+        assert (result.kind, result.title, result.episode) == (Kind.MOVIE, title, None)
+
+    @pytest.mark.parametrize(
+        "folder",
+        [
+            r"Movies\Market Street 3 (2000)",
+            r"Movies\Market Street 3",
+            r"Movies\Market Street\Market Street 3 (2000)",
+            r"Market Street\Movies\Market Street 3 (2000)",
+            r"Market Street\Market Street 3 (2000)",
+            "Market Street 3 (2000)",
+        ],
+    )
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Market Street 3.mkv",
+            "Market Street 3 [1080p].mkv",
+            "[Group] Market Street 3 [1080p].mkv",
+            "Market.Street.3.1080p.BluRay.x264-GRP.mkv",
+        ],
+    )
+    def test_a_film_named_as_the_folder_its_in_keeps_its_number(self, folder: str, name: str):
+        result = parsed(rf"D:\Videos\{folder}\{name}")
+
+        assert (result.kind, result.title, result.episode) == (Kind.MOVIE, "Market Street 3", None)
+        assert result.year == (2000 if "2000" in folder else None)
+
+    @pytest.mark.parametrize(
+        "name", ["Market Street 2000.mkv", "Market.Street.2000.1080p.BluRay.x264.mkv"]
+    )
+    def test_a_film_with_a_year_in_its_name_is_from_the_one_its_folder_gives(self, name: str):
+        result = parsed(rf"D:\Videos\Movies\Market Street 2000 (1999)\{name}")
+
+        assert (result.kind, result.title, result.year) == (Kind.MOVIE, "Market Street 2000", 1999)
+
+    @pytest.mark.parametrize(
+        ("name", "title"),
+        [
+            ("Market Street 2.mkv", "Market Street 2"),
+            ("Market Street - 02.mkv", "Market Street Movie 2"),
+            ("Market Street 02.mkv", "Market Street Movie 2"),
+            ("2.mkv", "Market Street Movie 2"),
+            ("02 - The Price of Salt.mkv", "The Price of Salt"),
+            ("2. The Price of Salt.mkv", "The Price of Salt"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "folder",
+        [
+            r"Movies\Market Street",
+            r"Movies\1080p\Market Street",
+            r"Movies\Market Street Collection",
+        ],
+    )
+    def test_a_number_among_a_librarys_films_is_a_films(self, folder: str, name: str, title: str):
+        path = PureWindowsPath(rf"D:\Videos\{folder}\{name}")
+
+        for minutes in (81.0, None):
+            result = parse_name(path, minutes)
+            assert (result.kind, result.title, result.episode) == (Kind.MOVIE, title, None)
+            assert result.folder_title == "Market Street"
+        # A series kept among them has its numbers.
+        assert (parse_name(path, 24.0).kind, parse_name(path, 24.0).episode) == (Kind.EPISODE, 2)
+
+    def test_a_series_kept_among_a_librarys_films_stays_one(self):
+        coded = parsed(r"D:\Videos\Movies\Market Street\Market Street - S01E02.mkv")
+        seasons = parsed(
+            r"D:\Videos\Movies\Market Street\Season 1\02 - Market Street Emergency!.mkv"
+        )
+        shows = parsed(r"D:\Movies\TV Shows\Market Street\Market Street - 02.mkv")
+        loose = parsed(r"D:\Movies\TV Shows\Market Street - 02.mkv")
+        assert (loose.kind, loose.episode) == (Kind.EPISODE, 2)
+
+        assert [each.kind for each in (coded, seasons, shows)] == [Kind.EPISODE] * 3
+
+    @pytest.mark.parametrize("folder", [r"Market Street\Movies", "Market Street Movies"])
+    def test_a_shows_film_with_only_a_number_is_asked_for_by_it(self, folder: str):
+        result = parsed(rf"D:\Videos\{folder}\03.mkv")
+
+        assert (result.kind, result.title, result.inside) == (
+            Kind.MOVIE,
+            "Market Street Movie 3",
+            "Market Street",
+        )
+
+    def test_a_trilogys_films_are_films(self):
+        result = parsed(r"D:\Videos\Paper Kites Trilogy\Paper Kites 2.mkv")
+
+        assert (result.kind, result.title) == (Kind.MOVIE, "Paper Kites 2")
+
+    def test_a_films_own_number_after_an_m_stays_in_a_librarys_folder_of_films(self):
+        assert parsed(r"D:\Videos\Movies\M3 - The Long Road.mkv").title == "M3 - The Long Road"
+        assert parsed(r"D:\Videos\Movies\Market Street\M03 - Voices in the Arcade.mkv").title == (
+            "Voices in the Arcade"
+        )
+
+    @pytest.mark.parametrize(
+        ("path", "title", "year", "ripped"),
+        [
+            (
+                r"Movies\Market Street Heroes (2002)\Market Street Heroes_t00.mkv",
+                "Market Street Heroes",
+                2002,
+                0,
+            ),
+            (r"Movies\Quiet Hours (2002)\QUIET_HOURS_t01.mkv", "Quiet Hours", 2002, 1),
+            (r"Movies\Market Street 3 (2000)\Market Street 3_t02.mkv", "Market Street 3", 2000, 2),
+            (r"Rips\Market Street Heroes_t00.mkv", "Market Street Heroes", None, 0),
+            (r"Movies\Starfall (1988)\title_t00.mkv", "title", None, 0),
+        ],
+    )
+    def test_a_disc_rippers_count_after_a_films_name_is_no_part_of_it(
+        self, path: str, title: str, year: int | None, ripped: int
+    ):
+        result = parsed(rf"D:\Videos\{path}")
+
+        assert (result.kind, result.title, result.year) == (Kind.MOVIE, title, year)
+        assert result.ripped == ripped
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Glass Orchard Disc 1_t03.mkv",
+            "Glass Orchard Disc 1.mkv",
+            "Glass Orchard - Disk 2.mkv",
+            "Glass Orchard DVD 1.mkv",
+            "Glass Orchard - DVD2.mkv",
+            "Glass Orchard CD 1.mkv",
+            "DVD 1.mkv",
+            "Disc 2.mkv",
+            "CD 2.mkv",
+        ],
+    )
+    def test_the_disc_an_episode_is_from_isnt_its_number(self, name: str):
+        # Every title of the disc would be the first episode, and all but one copies of it.
+        result = parsed(rf"D:\Videos\Glass Orchard\Season 1\{name}")
+
+        assert (result.kind, result.episode, result.ripped) == (Kind.EPISODE, None, None)
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "(1998) The Runaway Tram.mkv",
+            "[1998] The Runaway Tram.mkv",
+            "1998 - The Runaway Tram.mkv",
+            "1998 - The Runaway Tram [1080p].mkv",
+        ],
+    )
+    @pytest.mark.parametrize(
+        "folder", ["Market Street Movies", r"Market Street\Movies", "Market Street"]
+    )
+    def test_a_film_listed_by_its_year(self, folder: str, name: str):
+        result = parsed(rf"D:\Videos\{folder}\{name}")
+
+        assert (result.kind, result.title, result.year, result.episode) == (
+            Kind.MOVIE,
+            "The Runaway Tram",
+            1998,
+            None,
+        )
+
+    def test_a_title_that_starts_with_a_year_reads_both_ways(self):
+        assert "2001 - A Harbour Story" in parsed(r"D:\Movies\2001 - A Harbour Story.mkv").aka
+        dated = parsed(r"D:\Movies\2001 - A Harbour Story (1968).mkv")
+        assert (dated.title, dated.year) == ("2001 - A Harbour Story", 1968)
+
+    @pytest.mark.parametrize(
+        "folder",
+        [
+            r"Market Street\Movies\The Runaway Tram (1998)",
+            r"Market Street\Movies\1 - The Runaway Tram (1998)",
+            r"Market Street Movies\01 - The Runaway Tram (1998)",
+            r"Market Street\The Runaway Tram (1998)",
+        ],
+    )
+    @pytest.mark.parametrize("name", ["The Runaway Tram.mkv", "The Runaway Tram (1998).mkv"])
+    def test_a_films_own_folder_in_its_shows(self, folder: str, name: str):
+        result = parsed(rf"D:\Videos\{folder}\{name}")
+
+        assert (result.kind, result.title, result.year) == (
+            Kind.MOVIE,
+            "The Runaway Tram",
+            1998,
+        )
+        assert "Market Street: The Runaway Tram" in result.aka
+
+    @pytest.mark.parametrize("name", ["12 Harbours.mkv", "009 Night Watch (2012).mkv"])
+    def test_a_films_name_that_starts_with_a_number_keeps_it(self, name: str):
+        result = parsed(rf"D:\Videos\Movies\{name}")
+
+        assert result.title == name.removesuffix(".mkv").removesuffix(" (2012)")
+
+    @pytest.mark.parametrize(
+        ("folder", "name"),
+        [
+            ("Market Street Movies", "Market Street Movie 03.mkv"),
+            ("Market Street Movies", "Market Street - Movie 3.mkv"),
+            ("Market Street", "Market Street Movie 3.mkv"),
+        ],
+    )
+    def test_a_film_with_only_a_number_is_no_episode(self, folder: str, name: str):
+        result = parsed(rf"D:\Videos\{folder}\{name}")
+
+        assert result.kind is Kind.MOVIE
+        assert normalize(result.title or "") == "market street movie 3"
+
+    def test_a_number_after_a_films_title_in_a_folder_of_films_is_its_own(self):
+        result = parsed(r"D:\Videos\Movies\Paper Kites 2.mkv")
+
+        assert (result.kind, result.title, result.episode) == (Kind.MOVIE, "Paper Kites 2", None)
+
+    def test_an_episode_kept_in_a_folder_of_films_is_an_episode(self):
+        result = parsed(r"D:\Videos\Movies\Glass Orchard - 05.mkv")
+
+        assert (result.kind, result.title, result.episode) == (Kind.EPISODE, "Glass Orchard", 5)
+
+    @pytest.mark.parametrize(
+        "name", ["Market Street Movie Night - 05.mkv", "Market Street Movie Night 05 [1080p].mkv"]
+    )
+    def test_a_shows_name_with_movie_in_it_is_a_shows(self, name: str):
+        result = parsed(rf"D:\Videos\{name}")
+
+        assert (result.kind, result.title, result.episode) == (
+            Kind.EPISODE,
+            "Market Street Movie Night",
+            5,
+        )
+
+    @pytest.mark.parametrize(
+        ("name", "title"),
+        [
+            ("Starfall (1988)-trailer.mkv", "Starfall"),
+            ("Starfall.1988.1080p.BluRay.x264-GRP-sample.mkv", "Starfall"),
+            ("Glass.Orchard.S01E05.1080p.BluRay.x264-GRP-sample.mkv", "Glass Orchard"),
+            ("glass.orchard.s01e05-sample.mkv", "glass orchard"),
+        ],
+    )
+    def test_a_releases_sample_or_trailer_is_an_extra_never_a_copy(self, name: str, title: str):
+        result = parsed(rf"D:\Videos\{name}")
+
+        assert (result.kind, result.title) == (Kind.EXTRA, title)
+        assert parsed(rf"D:\Videos\Starfall\Sample\{name}").kind is Kind.EXTRA
+
+    def test_an_episodes_own_title_can_end_in_sample(self):
+        result = parsed(
+            r"D:\Videos\Market Street\Season 1\Market Street - S01E05 - Blood Sample.mkv"
+        )
+
+        assert (result.kind, result.episode_title) == (Kind.EPISODE, "Blood Sample")
+
+    def test_an_episode_whose_title_has_movie_in_it_is_an_episode(self):
+        result = parsed(r"D:\Videos\Glass Orchard\Glass Orchard - 12 - Movie Night.mkv")
+
+        assert (result.kind, result.episode, result.episode_title) == (
+            Kind.EPISODE,
+            12,
+            "Movie Night",
+        )
+
+    @pytest.mark.parametrize(
+        ("path", "part"),
+        [
+            (r"Market Street\Outer Isles\Market Street - 05.mkv", "Outer Isles"),
+            (r"Market Street\Market Street Outer Isles\Market Street - 05.mkv", "Outer Isles"),
+            (r"Market Street\Market Street 02\Market Street - 05.mkv", "02"),
+            (r"Market Street\02\Market Street - 05.mkv", "02"),
+            (r"Market Street\Outer Isles\Quiet Hours - 05.mkv", None),  # another show's file
+        ],
+    )
+    def test_a_file_named_for_its_show_is_of_the_part_its_folder_is_named_for(
+        self, path: str, part: str | None
+    ):
+        result = parsed(rf"D:\Videos\{path}")
+
+        assert (result.kind, result.episode, result.season_name) == (Kind.EPISODE, 5, part)
+        assert result.inside == (None if part else "Market Street")
+
+    @pytest.mark.parametrize(
+        ("folder", "part"),
+        [
+            ("Market Street Outer Isles", "Outer Isles"),
+            ("Market Street - Outer Isles (1999) [480p]", "Outer Isles"),
+            ("Market Street 2", "2"),
+            ("Market Street Canal English Dub", "Canal"),
+            ("Market Street", None),
+            ("Market Street (1997)", None),
+            ("Market Street English Dub", None),
+            ("Market Street TV Series", None),
+            ("Market Street The Complete Series", None),
+            ("Market Street All Episodes", None),
+            ("Market Street Full Series 720", None),
+            ("Outer Isles", None),  # it may be anything: the show's list tells
+        ],
+    )
+    def test_a_folder_on_its_own_named_for_a_part_of_its_files_show(
+        self, folder: str, part: str | None
+    ):
+        result = parsed(rf"D:\Videos\{folder}\Market Street - 05.mkv")
+
+        assert (result.kind, result.episode, result.season_name) == (Kind.EPISODE, 5, part)
+        assert result.best_title == "Market Street"
+
+    @pytest.mark.parametrize("folder", ["TV Series", "All Episodes", "The Complete Series"])
+    def test_a_folder_of_the_whole_show_is_no_part_of_it(self, folder: str):
+        for name in ("Market Street - 05", "05"):
+            result = parsed(rf"D:\Videos\Market Street\{folder}\{name}.mkv")
+
+            assert (result.best_title, result.episode) == ("Market Street", 5)
+            assert (result.season_name, result.inside) == (None, None)
+
+    @pytest.mark.parametrize(
+        ("path", "episode", "title"),
+        [
+            # A number that could be a year, and one with commas.
+            (r"Season 19\1902 - The Frost Fair.mkv", 1902, "The Frost Fair"),
+            (r"Season 21\10,000,000 Reasons to Stay!.mkv", None, "10,000,000 Reasons to Stay!"),
+            (
+                r"Season 21\Market Street - S21E11 - 10,000,000 Reasons to Stay!.mkv",
+                11,
+                "10,000,000 Reasons to Stay!",
+            ),
+            # Words an opening's or an ending's name has.
+            (r"Season 04\A Sappy Ending.mkv", None, "A Sappy Ending"),
+        ],
+    )
+    def test_an_episodes_own_title_is_read_whole(self, path: str, episode: int | None, title: str):
+        result = parsed(rf"D:\Videos\Market Street\{path}")
+
+        assert (result.kind, result.episode, result.episode_title) == (
+            Kind.EPISODE,
+            episode,
+            title,
+        )
+
+    def test_a_film_keeps_the_commas_in_its_number(self):
+        result = parsed(r"D:\Videos\Movies\20,000 Steps Under the Pier (1995).mkv")
+
+        assert (result.kind, result.title) == (Kind.MOVIE, "20,000 Steps Under the Pier")
 
 
 class TestFilmsWithANumberInTheirTitles:
@@ -1414,7 +2380,7 @@ class TestDailyShows:
 
 @pytest.fixture
 def in_2026(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(names, "_this_year", lambda: 2026)
+    monkeypatch.setattr(scene, "_this_year", lambda: 2026)
 
 
 class TestYears:
@@ -1585,10 +2551,479 @@ class TestBritishSeries:
         )
 
     def test_a_film_whose_title_has_series_and_a_number_keeps_it(self):
-        result = parsed(r"D:\Movies\Series 7 The Contenders (2001).mkv")
+        result = parsed(r"D:\Movies\Series 7 The Understudies (2001).mkv")
 
         assert (result.kind, result.title, result.year) == (
             Kind.MOVIE,
-            "Series 7 The Contenders",
+            "Series 7 The Understudies",
             2001,
+        )
+
+
+class TestCountedByWindows:
+    """Files Windows renamed together: "Quiet Hours (1)", "Quiet Hours (2)" and on."""
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Quiet Hours ({})",
+            "Season 1 ({})",
+            "Quiet Hours Season 1 ({})",
+            "Quiet Hours - Season 1 ({})",
+            "S01 ({})",
+        ],
+    )
+    @pytest.mark.parametrize("number", [1, 2, 14])
+    def test_in_a_seasons_folder_the_count_is_the_episode(self, name: str, number: int):
+        result = parsed(rf"D:\Videos\Quiet Hours\Season 1\{name.format(number)}.mkv")
+
+        assert (result.kind, result.best_title) == (Kind.EPISODE, "Quiet Hours")
+        assert (result.episode, result.folder_season) == (number, 1)
+        assert not result.is_copy
+
+    def test_in_a_shows_folder_only_files_shorter_than_a_film_are_counted(self):
+        path = PureWindowsPath(r"D:\Videos\Quiet Hours\Quiet Hours (2).mkv")
+
+        episode, film, unknown = (parse_name(path, minutes) for minutes in (45, 104, None))
+
+        assert (episode.kind, episode.episode, episode.is_copy) == (Kind.EPISODE, 2, False)
+        assert (film.kind, film.episode, film.is_copy) == (Kind.MOVIE, None, True)
+        assert (unknown.kind, unknown.is_copy) == (Kind.MOVIE, True)
+
+    @pytest.mark.parametrize("number", [1, 2])
+    def test_after_an_episode_or_a_film_its_a_copys(self, number: int):
+        episode = parsed(rf"D:\Videos\Quiet Hours\Season 1\Quiet Hours - S01E05 ({number}).mkv")
+        film = parsed(rf"D:\Videos\Movies\Paper Kites ({number}).mkv")
+
+        assert (episode.episode, episode.is_copy) == (5, True)
+        assert (film.kind, film.title, film.is_copy) == (Kind.MOVIE, "Paper Kites", True)
+
+
+class TestNumbersBesideATitle:
+    """An episode's number written close to its title, or beside another number."""
+
+    @pytest.mark.parametrize(
+        ("name", "number", "title"),
+        [
+            ("01-The Night Train", 1, "The Night Train"),
+            ("E12-The Night Train", 12, "The Night Train"),
+            ("Episode 3-The Night Train", 3, "The Night Train"),
+            ("01 Episode 1", 1, "Episode 1"),
+            ("01_Episode_1", 1, "Episode 1"),
+            ("15 The Long Crossing 1", 15, "The Long Crossing 1"),
+            ("15_The_Long_Crossing_1", 15, "The Long Crossing 1"),
+        ],
+    )
+    def test_it_is_the_episodes_in_a_seasons_folder(self, name: str, number: int, title: str):
+        result = parsed(rf"D:\Videos\Quiet Hours\Season 3\{name}.mkv")
+
+        assert (result.kind, result.best_title, result.folder_season) == (
+            Kind.EPISODE,
+            "Quiet Hours",
+            3,
+        )
+        assert (result.episode, result.episode_title) == (number, title)
+
+    def test_among_films_a_number_and_a_dash_are_the_films_own(self):
+        assert parsed(r"D:\Videos\Movies\24-Hour Harbour (2009).mkv").title == "24-Hour Harbour"
+
+    @pytest.mark.parametrize(
+        ("name", "number"),
+        [
+            ("Quiet Hours 101 - Episode 1", 101),
+            ("Quiet Hours - 014 - Episode 2", 14),
+            ("Season 1\\Quiet Hours - 02 - Episode 2", 2),
+            ("Season 1\\Quiet Hours - 12 - Episode 2", 12),
+        ],
+    )
+    def test_the_first_of_two_is_the_files_where_tmdb_has_only_a_number_for_a_title(
+        self, name: str, number: int
+    ):
+        result = parsed(rf"D:\Videos\Quiet Hours\{name}.mkv")
+
+        assert (result.kind, result.title, result.episode) == (Kind.EPISODE, "Quiet Hours", number)
+
+    @pytest.mark.parametrize("number", [1, 2])
+    def test_a_storys_part_in_brackets_is_no_episodes_number(self, number: int):
+        alone = parsed(rf"D:\Videos\Quiet Hours\Season 3\The Long Crossing ({number}).mkv")
+        numbered = parsed(
+            rf"D:\Videos\Quiet Hours\Quiet Hours 315 - The Long Crossing ({number}).mkv"
+        )
+
+        title = f"The Long Crossing ({number})"
+        assert (alone.kind, alone.episode, alone.episode_title) == (Kind.EPISODE, None, title)
+        assert (numbered.title, numbered.episode, numbered.episode_title) == (
+            "Quiet Hours",
+            315,
+            title,
+        )
+
+
+class TestSeasonsInWords:
+    @pytest.mark.parametrize(
+        ("name", "season", "episode", "own"),
+        [
+            ("Quiet Hours Season Three Episode 4 Low Tide", 3, 4, "Low Tide"),
+            ("Quiet Hours - Season Two - Episode Five - Low Tide", 2, 5, "Low Tide"),
+            ("Quiet Hours Season Two - 05", 2, 5, None),
+            ("Quiet Hours Staffel 2 Folge 5", 2, 5, None),
+            ("Quiet Hours - Saison 2 Épisode 5 - Low Tide", 2, 5, "Low Tide"),
+            ("Quiet Hours - S01E05 - The First Season", 1, 5, "The First Season"),
+        ],
+    )
+    def test_theyre_read_as_their_numbers(
+        self, name: str, season: int, episode: int, own: str | None
+    ):
+        result = parsed(rf"D:\Videos\{name}.mkv")
+
+        assert (result.kind, result.title) == (Kind.EPISODE, "Quiet Hours")
+        assert (result.season, result.episode, result.episode_title) == (season, episode, own)
+
+
+class TestTwoEpisodesInAFile:
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Quiet Hours 1x01x02",
+            "Quiet Hours - 1x01x02 - Low Tide",
+            "Episode 1 & 2",
+            "Episode 1 and 2",
+            "Episodes 1 + 2",
+            "Quiet Hours - Episode 1 & 2",
+            "Season 1 Episode 1 & 2",
+        ],
+    )
+    def test_both_are_read(self, name: str):
+        result = parsed(rf"D:\Videos\Quiet Hours\Season 1\{name}.mkv")
+
+        assert (result.kind, result.best_title) == (Kind.EPISODE, "Quiet Hours")
+        assert (result.episode, result.episode_end) == (1, 2)
+
+
+class TestFilmsOnDiscs:
+    """An old rip of a film in several files, in a folder each or named "1 of 2"."""
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            r"Starfall (2008)\CD2\Starfall",
+            r"Starfall (2008)\CD2\Starfall (2008)",
+            r"Movies\Starfall (2008)\Disc 2\Starfall",
+            r"Starfall (2008)\Disc 2\Starfall (2008)",
+            r"Downloads\Starfall.2008.DVDRip.XviD-GRP\CD2\starfall-cd2",
+            r"Movies\Starfall (2008) (2 of 2)",
+            r"Starfall (2008)\Starfall (2 of 2)",
+            r"Movies\Starfall (2008) 2 of 2",
+            r"Movies\Starfall (2008)\2 of 2",
+            r"Movies\Starfall (2008)\Part 2",
+            r"Starfall (2008)\Part 2 of 2",
+            r"Starfall (2008)\pt2",
+        ],
+    )
+    def test_each_is_that_piece_of_the_film(self, path: str):
+        result = parse_name(PureWindowsPath(rf"D:\Videos\{path}.avi"), 60)
+
+        assert (result.kind, normalize(result.best_title or "")) == (Kind.MOVIE, "starfall")
+        assert (result.year, result.piece) == (2008, 2)
+
+
+class TestSeriesToldInParts:
+    """A short series whose episodes are its parts: "1of6", "Part 1"."""
+
+    @pytest.mark.parametrize(
+        ("path", "number", "own"),
+        [
+            ("Quiet.Hours.1of6.The.Frost.Fair.HDTV.x264-GRP", 1, "The Frost Fair"),
+            ("Quiet.Hours.03of26.HDTV.x264-GRP", 3, None),
+            ("Quiet Hours (2 of 6)", 2, None),
+            ("Quiet Hours (2015) (2 of 6)", 2, None),
+            ("Quiet Hours - Part 2 of 6 - The Frost Fair", 2, "The Frost Fair"),
+            ("Quiet Hours Episode 2 of 6", 2, None),
+            ("Quiet Hours - Ep. 2 of 3 - The Frost Fair", 2, "The Frost Fair"),
+            (r"Quiet Hours (2015)\2 of 6", 2, None),
+            (r"Quiet Hours\2of6 The Frost Fair", 2, "The Frost Fair"),
+            (r"Quiet Hours\Season 1\Part 2", 2, "Part 2"),
+            (r"Quiet Hours\Season 1\Quiet Hours Part 2", 2, "Part 2"),
+            (r"Quiet Hours\Season 1\Part 2 - The Frost Fair", 2, "The Frost Fair"),
+        ],
+    )
+    def test_the_part_is_the_episodes_number(self, path: str, number: int, own: str | None):
+        result = parsed(rf"D:\Videos\{path}.mkv")
+
+        assert (result.kind, result.best_title) == (Kind.EPISODE, "Quiet Hours")
+        assert (result.episode, result.episode_title, result.piece) == (number, own, None)
+
+    @pytest.mark.parametrize(
+        ("path", "kind"),
+        [
+            (r"Movies\Starfall (2008) (1 of 4)", Kind.MOVIE),
+            (r"Movies\Starfall (2008)\1 of 4", Kind.MOVIE),
+            (r"Quiet Hours\Specials\The Night Train (1 of 4)", Kind.SPECIAL),
+            (r"Quiet Hours\The Night Train Special (1 of 4)", Kind.SPECIAL),
+            ("Quiet Hours - S01E05 - The Long Night (1 of 4)", Kind.EPISODE),
+            ("Quiet Hours - 05 - The Long Night (1 of 4)", Kind.EPISODE),
+        ],
+    )
+    def test_but_a_films_a_specials_or_an_episodes_is_a_piece_of_it(self, path: str, kind: Kind):
+        result = parsed(rf"D:\Videos\{path}.mkv")
+
+        assert (result.kind, result.piece) == (kind, 1)
+        assert result.episode != 1
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Northern.Lights.2004.Part.1.720p.WEB-DL.x264-GRP",
+            "Northern.Lights.2004.CD1.DVDRip.XviD-GRP",
+            "Northern Lights (2004) CD1 [DVDRip]",
+        ],
+    )
+    def test_a_release_says_its_part_before_its_own_words(self, name: str):
+        result = parsed(rf"D:\Videos\{name}.mkv")
+
+        assert (result.kind, result.title, result.year) == (Kind.MOVIE, "Northern Lights", 2004)
+        assert (result.piece, result.episode) == (1, None)
+
+
+@pytest.mark.parametrize(
+    ("name", "title", "year"),
+    [
+        ("1995 - 12 Harbours", "12 Harbours", 1995),
+        ("2014 - 2046 Miles", "2046 Miles", 2014),
+        ("(1995) 12 Harbours", "12 Harbours", 1995),
+    ],
+)
+def test_a_film_listed_by_its_year_may_start_with_a_number(name: str, title: str, year: int):
+    result = parsed(rf"D:\Videos\Movies\{name}.mkv")
+
+    assert (result.kind, result.title, result.year) == (Kind.MOVIE, title, year)
+
+
+class TestSpecialsByTheirOwnNames:
+    """A special called by a name of its own that ends with the word."""
+
+    @pytest.mark.parametrize(
+        ("name", "title", "whole"),
+        [
+            ("Christmas Special", "Christmas", "Christmas Special"),
+            ("Christmas Special (2015)", "Christmas", "Christmas Special"),
+            ("The.Night.Train.Special.720p.WEB-DL.x264-GRP", "The Night Train", None),
+            ("Harbour Party Special 2", "Harbour Party", "Harbour Party Special 2"),
+        ],
+    )
+    def test_all_of_a_name_that_isnt_its_shows_may_be_the_specials(
+        self, name: str, title: str, whole: str | None
+    ):
+        result = parsed(rf"D:\Videos\Quiet Hours\{name}.mkv")
+
+        assert (result.kind, result.title) == (Kind.SPECIAL, title)
+        assert result.aka == (whole or f"{title} Special",)
+
+    def test_after_its_shows_name_the_rest_is_its_own(self):
+        result = parsed(r"D:\Videos\Quiet Hours\Quiet Hours Special.mkv")
+
+        assert (result.kind, result.title, result.aka) == (Kind.SPECIAL, "Quiet Hours", ())
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "2015 Christmas Special",
+            "2015 - Christmas Special",
+            "Quiet Hours 2015 Christmas Special",
+            "Quiet Hours - 2015 Christmas Special",
+            "Quiet.Hours.2015.Christmas.Special.720p.HDTV.x264-GRP",
+        ],
+    )
+    def test_the_year_before_a_specials_name_is_its_own(self, name: str):
+        result = parsed(rf"D:\Videos\Quiet Hours\{name}.mkv")
+
+        assert (result.episode, result.year or result.dated) == (None, 2015)
+        assert "Christmas Special" in (result.episode_title, *result.aka)
+
+    def test_a_year_in_brackets_before_it_is_its_shows(self):
+        result = parsed(r"D:\Videos\Quiet Hours (2015) - Christmas Special.mkv")
+
+        assert (result.title, result.episode_title) == ("Quiet Hours", "Christmas Special")
+        assert (result.year, result.dated) == (2015, None)
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Quiet Hours - Christmas Special (2016)",
+            "Quiet Hours Special - Christmas Special (2016)",
+            "Quiet Hours - Special 05 (2016)",
+            "Quiet Hours - Special (2016)",
+        ],
+    )
+    def test_a_year_after_it_is_the_specials_own(self, name: str):
+        result = parsed(rf"D:\Videos\Quiet Hours\{name}.mkv")
+
+        assert (result.kind, result.title) == (Kind.SPECIAL, "Quiet Hours")
+        assert (result.year, result.dated) == (None, 2016)
+
+    @pytest.mark.parametrize(
+        "path",
+        [r"Specials\2016", r"Specials\2016 Special", r"Christmas Specials\2016"],
+    )
+    def test_a_year_is_no_number_of_a_special(self, path: str):
+        result = parsed(rf"D:\Videos\Quiet Hours (2015)\{path}.mkv")
+
+        assert (result.kind, result.best_title) == (Kind.SPECIAL, "Quiet Hours")
+        assert (result.episode, result.year, result.dated) == (None, 2015, 2016)
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "The Night Train Special - Part 2",
+            "The Night Train Special Part 2",
+            "Quiet Hours - The Night Train Special - Part 2",
+            "The.Night.Train.Special.Part.2.720p.WEB-DL.x264-GRP",
+        ],
+    )
+    def test_a_piece_of_one_is_that_special_in_part(self, name: str):
+        result = parsed(rf"D:\Videos\Quiet Hours\{name}.mkv")
+
+        assert (result.kind, result.episode, result.piece) == (Kind.SPECIAL, None, 2)
+        assert "The Night Train Special - Part 2" in (result.episode_title, *result.aka)
+
+    @pytest.mark.parametrize(
+        ("name", "own", "year"),
+        [
+            ("Quiet Hours - The Night Train (TV Special)", "The Night Train Special", None),
+            ("Quiet Hours - The Night Train (Special) [1080p]", "The Night Train Special", None),
+            ("Quiet Hours - The Night Train [TV Special]", "The Night Train Special", None),
+            ("Quiet Hours The Night Train (Special)", "The Night Train Special", None),
+            ("Quiet Hours - The Night Train (2016) (TV Special)", "The Night Train Special", 2016),
+            ("Quiet Hours - The Night Train (TV Special) (2016)", "The Night Train Special", 2016),
+            ("Quiet Hours TV Special - The Night Train", "The Night Train", None),
+            ("Quiet Hours - TV Special 2 - The Night Train", "The Night Train", None),
+            ("TV Special - The Night Train", "The Night Train", None),
+            ("TV Special 02 - The Night Train", "The Night Train", None),
+        ],
+    )
+    def test_the_words_in_brackets_or_with_tv_say_the_same(
+        self, name: str, own: str, year: int | None
+    ):
+        result = parsed(rf"D:\Videos\Quiet Hours\{name}.mkv")
+
+        assert (result.kind, result.best_title) == (Kind.SPECIAL, "Quiet Hours")
+        assert (result.episode_title, result.year, result.dated) == (own, None, year)
+
+    def test_a_bare_one_is_its_shows(self):
+        numbered = parsed(r"D:\Videos\Quiet Hours\Quiet Hours TV Special 02.mkv")
+        named = parsed(r"D:\Videos\Quiet Hours\The Night Train (TV Special) (2016).mkv")
+
+        assert (numbered.title, numbered.episode, numbered.aka) == ("Quiet Hours", 2, ())
+        assert (named.aka, named.dated) == (("The Night Train Special",), 2016)
+
+    def test_a_film_in_a_folder_of_its_own_keeps_them(self):
+        name = "The Night Train (TV Special) (2016)"
+
+        assert parsed(rf"D:\Videos\Movies\{name}\{name}.mkv").year == 2016
+
+
+class TestPastItsYear:
+    """A name that goes on after the year its title ends with, in brackets."""
+
+    @pytest.mark.parametrize(
+        ("path", "kind", "own"),
+        [
+            (r"Quiet Hours (2015) - The Night Train", Kind.MOVIE, "The Night Train"),
+            (r"Specials\Quiet Hours (2015) - The Night Train", Kind.SPECIAL, "The Night Train"),
+            (r"Specials\Quiet Hours (2015) The Night Train", Kind.SPECIAL, "The Night Train"),
+            (r"Season 1\Quiet Hours (2015) - The Frost Fair", Kind.EPISODE, "The Frost Fair"),
+            (r"Season 1\Quiet.Hours.(2015).The.Frost.Fair.720p", Kind.EPISODE, "The Frost Fair"),
+            (r"Quiet Hours (2015) - Christmas Special", Kind.SPECIAL, "Christmas Special"),
+            (r"Quiet Hours (2015) Special - The Night Train", Kind.SPECIAL, "The Night Train"),
+            (r"Quiet Hours (2015) - Special - The Night Train", Kind.SPECIAL, "The Night Train"),
+        ],
+    )
+    def test_the_rest_is_its_own_title(self, path: str, kind: Kind, own: str):
+        result = parsed(rf"D:\Videos\Quiet Hours (2015)\{path}.mkv")
+
+        assert (result.kind, result.best_title, result.year) == (kind, "Quiet Hours", 2015)
+        assert result.episode_title == own
+
+    @pytest.mark.parametrize(
+        ("path", "own", "number"),
+        [
+            ("Quiet Hours (2015) - Summer Special 2", "Summer Special 2", 2),
+            ("Quiet Hours (2015) Summer Special 2", "Summer Special 2", 2),
+            ("Quiet Hours (2015) Christmas Special", "Christmas Special", None),
+            ("[Lantern] Quiet Hours (2015) - Christmas Special [1080p]", "Christmas Special", None),
+            ("Quiet Hours (2015) - Long Night Special 1080p WEB-DL", "Long Night Special", None),
+            (r"Quiet Hours (2015)\Quiet Hours (2015) - Summer Special 2", "Summer Special 2", 2),
+            (r"Specials\Quiet Hours (2015) - Summer Special 2", "Summer Special 2", 2),
+            ("Quiet Hours (2015) - Summer Special II", "Summer Special II", None),
+            ("Quiet Hours (2015) - Special 2", None, 2),
+        ],
+    )
+    def test_a_specials_number_is_its_own_too(self, path: str, own: str | None, number: int | None):
+        result = parsed(rf"D:\Videos\{path}.mkv")
+
+        assert (result.kind, result.year) == (Kind.SPECIAL, 2015)
+        assert (result.episode_title, result.episode) == (own, number)
+        assert result.best_title == "Quiet Hours"
+
+    def test_a_specials_own_year_is_another(self):
+        name = "Quiet Hours (2015) - Christmas Special (2016)"
+
+        result = parsed(rf"D:\Videos\Quiet Hours (2015)\{name}.mkv")
+
+        assert (result.year, result.dated) == (2015, 2016)
+        assert (result.title, result.episode_title) == ("Quiet Hours", "Christmas Special")
+
+    @pytest.mark.parametrize(
+        "rest", ["- 1080p", "[1080p BluRay]", "- pt1", "CD2", "- Director's Cut", "- Remux-GRP"]
+    )
+    def test_a_releases_words_are_no_title(self, rest: str):
+        result = parsed(rf"D:\Videos\Starfall (2008)\Starfall (2008) {rest}.mkv")
+
+        assert (result.kind, result.title, result.year) == (Kind.MOVIE, "Starfall", 2008)
+        assert result.episode_title is None
+
+
+class TestNamesThatMislead:
+    """Numbers and words that say one thing in most names, and another in these."""
+
+    @pytest.mark.parametrize(
+        ("path", "kind", "title", "number", "own"),
+        [
+            # A number a title starts with, and no episode's.
+            (r"5 Miles to the Harbour", Kind.MOVIE, "5 Miles to the Harbour", None, None),
+            (r"Glass Orchard\Season 1\10-4 The Well", Kind.EPISODE, None, None, "10-4 The Well"),
+            # A show's own number, and one that's a year.
+            (r"Paper Kites 2\Paper Kites 2 - Episode 5", Kind.EPISODE, "Paper Kites 2", 5, None),
+            (r"2019 - 05", Kind.EPISODE, "2019", 5, None),
+            # An extra's word at the end of an episode's title, after the show's, or alone.
+            (r"Glass Orchard\Season 3\A Bay Preview", Kind.EPISODE, None, None, "A Bay Preview"),
+            (
+                r"Glass Orchard\Season 3\Glass Orchard Preview",
+                Kind.EXTRA,
+                "Glass Orchard",
+                None,
+                None,
+            ),
+            (r"Glass Orchard\12 - Preview", Kind.EXTRA, None, 12, None),
+            # Special first, with no show to say whose it is.
+            (r"Special - A Bay Christmas", Kind.SPECIAL, "A Bay Christmas", None, None),
+            # The word for an episode, and nothing more.
+            (r"Glass Orchard\Episode", Kind.MOVIE, None, None, None),
+        ],
+    )
+    def test_theyre_read_as_theyre_meant(
+        self, path: str, kind: Kind, title: str | None, number: int | None, own: str | None
+    ):
+        result = parsed(rf"D:\Videos\{path}.mkv")
+
+        assert (result.kind, result.title) == (kind, title)
+        assert (result.episode, result.episode_title) == (number, own)
+
+    def test_a_film_counted_in_its_series_keeps_its_own_name(self):
+        result = parsed(r"D:\Videos\Starfall Movies\Starfall - 03 - Ascent.mkv")
+
+        assert (result.kind, result.title, result.series) == (
+            Kind.MOVIE,
+            "Starfall: Ascent",
+            "Starfall",
         )

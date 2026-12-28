@@ -386,6 +386,74 @@ describe("MatchPage", () => {
     expect(sent(fetch, "GET", "/review/3/search")).toHaveLength(1);
   });
 
+  it("searches for what the owner says the file is", async () => {
+    const fetch = fakeEngine({ "/review": QUEUE, "/review/3/search": [ORCHARD] });
+    renderMatch();
+    const box = await screen.findByRole("searchbox", {
+      name: "Search for the right series or film",
+    });
+
+    fireEvent.change(box, { target: { value: "Glass Orchard" } });
+    await waitFor(() => expect(sent(fetch, "GET", "/review/3/search")).toHaveLength(1));
+    screen.getByRole("radio", { name: "Movie" }).click();
+
+    await waitFor(() => expect(sent(fetch, "GET", "/review/3/search")).toHaveLength(2));
+    const asked = sent(fetch, "GET", "/review/3/search").map(([input]) =>
+      new URL(String(input)).searchParams.get("kind"),
+    );
+    expect(asked).toEqual(["episode", "movie"]);
+  });
+
+  it("takes a film for the one file, not for the ones like it", async () => {
+    const fetch = fakeEngine({ "/review": QUEUE, "POST /review/3": { placed: 1 } });
+    renderMatch();
+
+    (await screen.findByRole("radio", { name: "Movie" })).click();
+
+    await waitFor(() => expect(screen.queryByRole("checkbox")).not.toBeInTheDocument());
+    screen.getByRole("button", { name: "Confirm Glass Orchard" }).click();
+    await waitFor(() => expect(sent(fetch, "POST", "/review/3")).toHaveLength(1));
+    const [[, init]] = sent(fetch, "POST", "/review/3") as [[unknown, RequestInit]];
+    expect(JSON.parse(String(init.body))).toEqual({ entryId: 6, kind: "movie", also: [] });
+  });
+
+  it("offers a film's choice for its other parts", async () => {
+    const part = (id: number, alike: number[]): WaitingFile => ({
+      ...waiting(id, 1, alike),
+      path: `D:\\Videos\\Downloads\\Starfall Extended CD${id}.avi`,
+      group: null,
+      episode: null,
+      kind: "movie",
+    });
+    fakeEngine({ "/review": [part(1, [2]), part(2, [1])] });
+    renderMatch();
+
+    expect(await screen.findByText("Use this for the other file here")).toBeInTheDocument();
+  });
+
+  it("says that specials go by their own names", async () => {
+    fakeEngine({ "/review": QUEUE });
+    renderMatch();
+
+    (await screen.findByRole("radio", { name: "Special or extra" })).click();
+
+    expect(await screen.findByText("Each goes where its own name says")).toBeInTheDocument();
+  });
+
+  it("says which numbers run on from one to the next as one", async () => {
+    const next = [4, 5, 6, 7, 9].map((episode) => waiting(episode, episode));
+    fakeEngine({ "/review": [waiting(3, 3, [4, 5, 6, 7, 9]), ...next] });
+    renderMatch();
+
+    expect(
+      await screen.findByText("Episodes 04 to 07 and 09, numbered from their names"),
+    ).toBeVisible();
+    fireEvent.change(screen.getByRole("textbox", { name: "Season" }), { target: { value: "2" } });
+    expect(
+      await screen.findByText("S02E04 to S02E07 and S02E09, numbered from their names"),
+    ).toBeVisible();
+  });
+
   it("changes a title's match for all its files, then shows where they went", async () => {
     const fetch = fakeEngine({
       "/review": [{ ...waiting(3, 1, [4, 5]), guesses: [HARBOUR, ORCHARD] }],

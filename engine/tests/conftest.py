@@ -39,13 +39,14 @@ def client(paths: DataPaths, web: FakeWeb) -> Iterator[TestClient]:
 
 
 @pytest.fixture(autouse=True)
-def quarantine(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+def quarantine(tmp_path_factory: pytest.TempPathFactory) -> Iterator[frozenset[Path]]:
     """Copies set aside go to the drive's own "Maku quarantine" folder, outside the test's folder:
-    whatever a test leaves there, in any day's folder, a failing one say, goes afterwards."""
+    whatever a test leaves there, in any day's folder, a failing one say, goes afterwards. What was
+    there before it stays, and is what this gives: a run cut short leaves some."""
     root = Path(tmp_path_factory.getbasetemp().anchor) / QUARANTINE_FOLDER
     there = root.exists()
-    before = set(root.rglob("*"))
-    yield
+    before = frozenset(root.rglob("*"))
+    yield before
     for item in sorted(set(root.rglob("*")) - before, reverse=True):  # a folder's files first
         if item.is_dir():
             with suppress(OSError):

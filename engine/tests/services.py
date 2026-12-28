@@ -10,8 +10,9 @@ shape (tests/tmdb_data.py). No real title appears.
 - The Lantern Keeper (7201, 2016) and Northern Lights (7202, 2004): films of their own.
 
 Some tests add more (`internet(shows=…, films=…)`): the 1985 series The Harbour Line (4199,
-`HARBOUR_1985`) that the 2019 one remade, and six other films called Northern Lights
-(`NAMESAKES`), each more popular on TMDB than the 2004 one.
+`HARBOUR_1985`) that the 2019 one remade, six other films called Northern Lights (`NAMESAKES`),
+each more popular on TMDB than the 2004 one, and Market Street (`market_street`): a long show whose
+seasons go by names of their own, with specials and films of its own.
 
 TMDB needs the owner's key: `with_key` gives the data folder one. Its searches find what has
 every word asked for among a name's, and keep to the year asked for (`first_air_date_year`,
@@ -24,7 +25,7 @@ from datetime import date
 
 from maku import credentials
 from maku.config import DataPaths
-from maku.core.identify import normalize
+from maku.core.words import normalize
 from maku.tmdb import API as TMDB
 from tests.fake_web import Answer, Asked, FakeWeb
 from tests.tmdb_data import collection, movie_details, movie_search, tv_details, tv_search
@@ -70,6 +71,68 @@ SHOW_NAMES = {4101: ["La Ligne du Port"], 4102: ["Glasgarten"], 4103: []}
 # The series The Harbour Line remade in 2019: one season of six, from 1985.
 HARBOUR_1985 = tv_details(4199, "The Harbour Line", (6,), first_aired=date(1985, 1, 7))
 
+# A show that has run since 1997: TMDB has it as many seasons, each with a name of its own (its
+# first five here), and lists its films apart.
+MARKET = 4110
+MARKET_STREET = tv_details(
+    MARKET,
+    "Market Street",
+    (82, 36, 41, 52, 65),
+    first_aired=date(1997, 4, 1),
+    specials=8,
+    special_dates=(
+        date(2000, 12, 30),
+        *[date(2001, 12, 30)] * 3,
+        date(2006, 10, 13),
+        date(2014, 4, 3),
+        date(2014, 11, 6),
+        date(2015, 7, 19),
+    ),
+    titles={
+        (1, 1): "Market Street - Opening Day!",
+        (1, 2): "Market Street Emergency!",
+        (1, 3): "Rosa Catches a Thief",
+        (1, 4): "Challenge of the Bakers",
+        (1, 5): "Showdown in Lower Quay",
+        (1, 17): "Island of the Giant Crane",
+        (1, 18): "Barges and the Beach",
+        (1, 19): "Tar & Feathers",
+        (1, 20): "The Ghost of Miller's Wharf",
+        (1, 21): "Bye Bye Baker",
+        (1, 22): "Ada and the Midnight Auction",
+        (2, 1): "Harbour Party Panic",
+        (2, 2): "A Scare on the Stairs",
+        (3, 1): "Don't Open That Door",
+        (0, 1): "The Tram Returns",
+        (0, 2): "The Night of the Flood! (1)",
+        (0, 3): "The Night of the Flood! (2)",
+        (0, 4): "The Night of the Flood! (3)",
+        (0, 5): "The Keeper of Mirage Market",
+        (0, 6): "Street Party Special I",
+        (0, 7): "Street Party Special II",
+        (0, 8): "Marta: The Midnight Baker",
+    },
+    minutes=24,
+    season_names={
+        1: "First Light",
+        2: "Adventures in the Outer Isles",
+        3: "The Northern Crossings",
+        4: "Northern League Champions",
+        5: "Storm Quest",
+    },
+)
+MARKET_COLLECTION = (9110, "The Market Street Collection")
+MARKET_FILMS: dict[int, dict[str, object]] = {
+    number: movie_details(number, title, released, minutes, collection=MARKET_COLLECTION)
+    for number, title, released, minutes in (
+        (7301, "Market Street: The First Movie - The Runaway Tram", date(1998, 7, 18), 75),
+        (7302, "Market Street: The Movie 2000", date(1999, 7, 17), 81),
+        (7303, "Market Street 3: The Movie", date(2000, 7, 8), 74),
+        (7304, "Market Street: The Runaway Tram - Evolution", date(2019, 7, 12), 98),
+        (7305, "The Lamplighter's Secret", date(2003, 7, 19), 80),  # named for no series
+    )
+}
+
 STARFALL_COLLECTION = (9101, "The Starfall Collection")
 STARFALL = movie_details(7101, "Starfall", date(2008, 5, 2), 118, collection=STARFALL_COLLECTION)
 STARFALL_II = movie_details(
@@ -96,8 +159,15 @@ FILMS: dict[int, dict[str, object]] = {
     7201: LANTERN,
     7202: NORTHERN,
 }
-FILM_NAMES: dict[int, list[str]] = {7201: ["Le Gardien de la Lanterne"]}
-COLLECTIONS = {9101: collection(*STARFALL_COLLECTION, STARFALL, STARFALL_II, ASCENT, ORIGINS)}
+FILM_NAMES: dict[int, list[str]] = {
+    7201: ["Le Gardien de la Lanterne"],
+    7302: ["Market Street 2: The Price of Salt"],
+    7303: ["Market Street 3: Voices in the Arcade"],
+}
+COLLECTIONS = {
+    9101: collection(*STARFALL_COLLECTION, STARFALL, STARFALL_II, ASCENT, ORIGINS),
+    9110: collection(*MARKET_COLLECTION, *MARKET_FILMS.values()),
+}
 # Other films called Northern Lights, the most popular on TMDB first, all ahead of the 2004 one.
 NAMESAKES: dict[int, dict[str, object]] = {
     number: movie_details(number, "Northern Lights", released, minutes)
@@ -152,6 +222,11 @@ def internet(
     for number, parts in COLLECTIONS.items():
         answers[f"GET {TMDB}/collection/{number}"] = parts
     return FakeWeb(answers)
+
+
+def market_street() -> FakeWeb:
+    """TMDB with Market Street and its films as well."""
+    return internet(shows={MARKET: MARKET_STREET}, films=MARKET_FILMS)
 
 
 def tmdb_show(details: Mapping[str, object], names: list[str]) -> Callable[[Asked], object]:

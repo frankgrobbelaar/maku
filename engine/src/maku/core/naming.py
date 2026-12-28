@@ -24,15 +24,18 @@ def episode_path(
     episode: int,
     last_episode: int | None = None,
     title: str | None = None,
+    part: int | None = None,
     extension: str,
 ) -> PurePath:
-    """An episode's place in the library. Season 0 holds the specials."""
+    """An episode's place in the library. Season 0 holds the specials. One in several files has
+    its parts named the way media server apps join them ("- pt1", "- pt2")."""
     show_name = _with_year(show, year)
     numbers = f"S{season:02d}E{episode:02d}"
     if last_episode is not None:
         numbers += f"-E{last_episode:02d}"
     folder = root / "TV" / show_name / f"Season {season:02d}"
-    return _fit(folder, f"{show_name} - {numbers}", safe_name(title) if title else None, extension)
+    name = safe_name(title) if title else None
+    return _fit(folder, f"{show_name} - {numbers}", name, f"{_part(part)}{extension}")
 
 
 def movie_path(
@@ -41,7 +44,7 @@ def movie_path(
     """A movie's place in the library, in a folder of its own. A film in several files has its
     parts named the way Plex stacks them ("- pt1", "- pt2")."""
     name = _with_year(title, year)
-    path = root / "Movies" / name / f"{name}{f' - pt{part}' if part else ''}{extension}"
+    path = root / "Movies" / name / f"{name}{_part(part)}{extension}"
     if len(str(path)) > MAX_PATH:
         raise PathTooLongError(f"{path} is longer than Windows allows.")
     return path
@@ -92,11 +95,16 @@ def _with_year(title: str, year: int | None) -> str:
     return f"{name} ({year})" if year else name
 
 
-def _fit(folder: PurePath, stem: str, episode_title: str | None, extension: str) -> PurePath:
-    """The file name with as much of the episode title as fits within MAX_PATH."""
+def _part(number: int | None) -> str:
+    return f" - pt{number}" if number else ""
+
+
+def _fit(folder: PurePath, stem: str, episode_title: str | None, ending: str) -> PurePath:
+    """The file name with as much of the episode title as fits within MAX_PATH, and its `ending`
+    (the part and the extension)."""
 
     def path(title: str | None) -> PurePath:
-        return folder / (f"{stem} - {title}{extension}" if title else f"{stem}{extension}")
+        return folder / (f"{stem} - {title}{ending}" if title else f"{stem}{ending}")
 
     if episode_title:
         full = path(episode_title)

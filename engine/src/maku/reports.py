@@ -16,7 +16,7 @@ from maku import hardware
 from maku.core.catalog import Show
 from maku.core.episodes import EpisodeNumber
 from maku.core.estimate import Estimate, estimate, total
-from maku.core.names import season_of_folder
+from maku.core.folders import is_season_folder
 from maku.core.report import (
     GAP_ANALYSIS_FILE,
     EpisodeState,
@@ -153,8 +153,9 @@ _REPORTED = {
 
 
 def _show_folder(folder: Path) -> Path:
-    """A season's folder ("Season 02", "S02", "Specials") belongs to the show folder above it."""
-    return folder.parent if season_of_folder(folder.name) is not None else folder
+    """A season's folder ("Season 02", "S02", "Season 01 - First Harvest", "Specials") belongs to
+    the show folder above it."""
+    return folder.parent if is_season_folder(folder) else folder
 
 
 def _write(path: Path, text: str) -> bool:

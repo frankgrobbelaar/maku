@@ -4,9 +4,11 @@ release date and files, and for a series, its seasons and what's missing (maku/c
 
 import json
 import sqlite3
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
+from pathlib import PureWindowsPath
 from typing import Literal
 
 from maku.core.about import About, Said
@@ -16,6 +18,7 @@ from maku.core.franchise import Link, own_links
 from maku.core.franchise import franchises as group_franchises
 from maku.core.gaps import Gaps, find_gaps
 from maku.core.media import MediaInfo, media_from_ffprobe
+from maku.core.pieces import File, Story, pieces_of
 from maku.core.standard import Decision, Method, Standard, decide
 
 type Order = Literal["released", "name", "added", "missing"]
@@ -215,7 +218,7 @@ def episode_statuses(
     conn: sqlite3.Connection, title_id: int, show: Show, standard: Standard, today: date
 ) -> list[EpisodeStatus]:
     """Every episode of the show, specials (season 0) included, with how it stands."""
-    covering: dict[tuple[int, int], sqlite3.Row] = {}
+    covering: dict[tuple[int, int], list[sqlite3.Row]] = defaultdict(list)
     for file in conn.execute(
         """SELECT id, season, episode, episode_end, problem, probe FROM files
            WHERE title_id = ? AND gone_at IS NULL AND season IS NOT NULL
@@ -224,23 +227,103 @@ def episode_statuses(
         (title_id,),
     ):
         for number in range(file["episode"], (file["episode_end"] or file["episode"]) + 1):
-            covering.setdefault((file["season"], number), file)
+            covering[(file["season"], number)].append(file)
+    parts = pieces(conn, title_id)
     gaps = find_gaps(show, held(conn, title_id), today)
     upcoming = set(gaps.upcoming)
     found: list[EpisodeStatus] = []
     for episode in show.episodes:
-        file = covering.get((episode.season, episode.number))
-        if file is None:
+        files = _whole(covering.get((episode.season, episode.number), []), parts)
+        if not files:
             state: State = "upcoming" if episode in upcoming else "missing"
             found.append(EpisodeStatus(episode, state, None, None, None, None))
-        elif file["problem"] or not file["probe"]:
-            found.append(EpisodeStatus(episode, "broken", file["id"], file["problem"], None, None))
-        else:
-            media = media_from_ffprobe(json.loads(file["probe"]))
-            decision = decide(media, standard)
-            state = "ready" if decision.method is Method.RENAME else "to convert"
-            found.append(EpisodeStatus(episode, state, file["id"], None, media, decision))
+            continue
+        standing = [_standing(episode, file, standard) for file in files]
+        found.append(max(standing, key=lambda status: _WORSE.index(status.state)))
     return found
+
+
+_WORSE: tuple[State, ...] = ("ready", "to convert", "broken")
+
+
+def _whole(files: Sequence[sqlite3.Row], parts: Mapping[int, int]) -> list[sqlite3.Row]:
+    """The files that make an episode whole: the first of its copies that hold all of it, or the
+    first copy of each of its pieces (`parts`), in their order, when they alone play."""
+    whole = [file for file in files if file["id"] not in parts]
+    first: dict[int, sqlite3.Row] = {}
+    for file in files:
+        if file["id"] in parts:
+            first.setdefault(parts[file["id"]], file)
+    pieces = [first[piece] for piece in sorted(first)]
+    if not whole:
+        return pieces
+    together = len(first) > 1 and set(first) == set(range(1, len(first) + 1))
+    if _broken(whole[0]) and together and not any(_broken(file) for file in pieces):
+        return pieces
+    return whole[:1]
+
+
+def _broken(file: sqlite3.Row) -> bool:
+    return bool(file["problem"]) or not file["probe"]
+
+
+def _standing(episode: Episode, file: sqlite3.Row, standard: Standard) -> EpisodeStatus:
+    """How an episode stands by one of its files."""
+    if _broken(file):
+        return EpisodeStatus(episode, "broken", file["id"], file["problem"], None, None)
+    media = media_from_ffprobe(json.loads(file["probe"]))
+    decision = decide(media, standard)
+    state: State = "ready" if decision.method is Method.RENAME else "to convert"
+    return EpisodeStatus(episode, state, file["id"], None, media, decision)
+
+
+def pieces(conn: sqlite3.Connection, title_id: int | None = None) -> dict[int, int]:
+    """Which piece of its episode or film each video is, by its file's id, for the ones that are
+    a piece ("Part 1", "CD2"; maku/core/pieces.py): a title's, or the whole library's."""
+    rows = conn.execute(
+        """SELECT f.id, f.path, f.duration, f.size, f.title_id, f.season, f.episode, f.episode_end,
+                  t.name, t.kind, t.tmdb_type, t.minutes,
+                  e.name AS episode_name, e.minutes AS episode_minutes
+           FROM files AS f JOIN titles AS t ON t.id = f.title_id
+           LEFT JOIN episodes AS e
+             ON e.title_id = f.title_id AND e.season = f.season AND e.number = f.episode
+           WHERE f.gone_at IS NULL AND (:title IS NULL OR f.title_id = :title)""",
+        {"title": title_id},
+    ).fetchall()
+    held: dict[tuple[object, ...], list[sqlite3.Row]] = defaultdict(list)
+    for row in rows:
+        if is_film(row):
+            held[(row["title_id"],)].append(row)
+        elif row["season"] is not None and row["episode"] is not None:
+            held[tuple(row[key] for key in _SPOT)].append(row)
+    found: dict[int, int] = {}
+    for files in held.values():
+        found |= pieces_of({row["id"]: _file(row) for row in files}, story_of(files[0]))
+    return found
+
+
+_SPOT = ("title_id", "season", "episode", "episode_end")
+
+
+def is_film(row: sqlite3.Row) -> bool:
+    """Whether a row's title (its kind and its `tmdb_type`) is a film."""
+    return row["kind"] == "movie" or row["tmdb_type"] == "movie"
+
+
+def story_of(row: sqlite3.Row) -> Story:
+    """What TMDB lists a video as holding: its film, or its episode (`episode_name` and
+    `episode_minutes`), as long as the title's usually are where it has no length of its own."""
+    if is_film(row):
+        return Story(row["name"], row["minutes"], film=True)
+    special = row["season"] == 0
+    minutes = row["episode_minutes"] or (None if special else row["minutes"])
+    episodes = (row["episode_end"] or row["episode"]) - row["episode"] + 1
+    return Story(row["episode_name"], minutes and minutes * episodes, special=special)
+
+
+def _file(row: sqlite3.Row) -> File:
+    minutes = row["duration"] / 60 if row["duration"] else None
+    return File(PureWindowsPath(row["path"]), minutes, row["size"])
 
 
 def held(conn: sqlite3.Connection, title_id: int) -> list[tuple[int, int, int | None]]:

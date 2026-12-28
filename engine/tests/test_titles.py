@@ -285,6 +285,90 @@ def test_one_title_has_every_episode_with_its_state_for_the_map(
     assert detail["folder"] == str(root / "Glass Orchard (2012)")
 
 
+def test_an_episode_in_several_files_is_broken_when_one_of_them_is(
+    client: TestClient, identified: sqlite3.Connection
+):
+    def state() -> str:
+        episodes = client.get(f"/titles/{ids(client)['Glass Orchard']}").json()["episodes"]
+        return next(e["state"] for e in episodes if (e["season"], e["number"]) == (1, 1))
+
+    [first] = identified.execute(
+        """SELECT f.id FROM files AS f JOIN titles AS t ON t.id = f.title_id
+           WHERE t.name = 'Glass Orchard' AND f.season = 1 AND f.episode = 1"""
+    ).fetchall()
+    with identified:
+        identified.execute(
+            """INSERT INTO files (id, folder_id, path, size, modified, found_at, seen_at, problem,
+                                  title_id, season, episode, matched)
+               SELECT 900, folder_id, path || ' (copy).mkv', size, modified, found_at, seen_at,
+                      'It ends early', title_id, season, episode, matched
+               FROM files WHERE id = ?""",
+            (first["id"],),
+        )
+
+    assert state() == "ready"  # one of two copies plays
+
+    with identified:
+        for number, file_id in enumerate((first["id"], 900), start=1):
+            identified.execute(
+                "UPDATE files SET path = ? WHERE id = ?", (rf"D:\O - 001 CD{number}.mkv", file_id)
+            )
+
+    assert state() == "broken"
+
+
+def test_a_whole_copy_that_wont_play_gives_way_to_its_parts_that_do(
+    client: TestClient, conn: sqlite3.Connection, root: Path
+):
+    names = ["Paper Kites/Paper Kites - S01E01.mkv"]
+    names += [f"Paper Kites/Paper Kites - S01E01 - Part {n}.mkv" for n in (1, 2)]
+    library(conn, root, names)
+    with conn:
+        conn.execute("INSERT INTO titles (id, kind, name) VALUES (1, 'series', 'Paper Kites')")
+        conn.execute("INSERT INTO episodes (title_id, season, number) VALUES (1, 1, 1)")
+        conn.execute("UPDATE files SET title_id = 1, matched = 'sure', season = 1, episode = 1")
+
+    def state(broken: str) -> str:
+        with conn:
+            conn.execute(
+                "UPDATE files SET problem = CASE WHEN path LIKE ? THEN 'It ends early' END",
+                (f"%{broken}.mkv",),
+            )
+        [episode] = client.get("/titles/1").json()["episodes"]
+        return episode["state"]
+
+    assert state("S01E01") == "ready"
+    assert state("Part 2") == "ready"  # the whole of it plays
+    with conn:
+        conn.execute("UPDATE files SET gone_at = seen_at WHERE path LIKE '%Part 1.mkv'")
+    assert state("S01E01") == "broken"  # half of it is all that plays
+
+
+def test_the_files_of_an_episode_in_several_come_in_their_order(
+    client: TestClient, conn: sqlite3.Connection, root: Path
+):
+    names = [
+        f"Paper Kites/Specials/Paper Kites - Lanterns - Part {n}.mkv"
+        for n in ("One", "Two", "Three")
+    ]
+    library(conn, root, [*names, "Paper Kites/Paper Kites - S01E01.mkv"])
+    with conn:
+        conn.execute("INSERT INTO titles (id, kind, name) VALUES (1, 'series', 'Paper Kites')")
+        conn.execute(
+            """UPDATE files SET title_id = 1, matched = 'sure', episode = 1,
+                      season = CASE WHEN path LIKE '%S01E01%' THEN 1 ELSE 0 END"""
+        )
+
+    videos = client.get("/titles/1").json()["videos"]
+
+    assert [Path(video["path"]).stem.rsplit(" ", 1)[-1] for video in videos] == [
+        "One",
+        "Two",
+        "Three",
+        "S01E01",
+    ]
+
+
 def test_a_titles_report_can_be_read_once_its_written(
     client: TestClient, identified: sqlite3.Connection, root: Path
 ):

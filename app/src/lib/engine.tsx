@@ -1249,13 +1249,13 @@ export interface WaitingFile {
 export const useReview = (title: number | null = null) =>
   useEngineQuery<WaitingFile[]>(title === null ? "/review" : `/review?title=${title}`);
 /**
- * TMDB's shows and films for `text`, scored against one file; asked only for two letters or
- * more. The last answer stays on screen while the next loads. Without a TMDB key the engine
- * refuses (409), saying where the key goes.
+ * TMDB's shows and films for `text`, scored against one file as what the owner says it is
+ * (`kind`); asked only for two letters or more. The last answer stays on screen while the next
+ * loads. Without a TMDB key the engine refuses (409), saying where the key goes.
  */
-export const useMatchSearch = (fileId: number, text: string) =>
+export const useMatchSearch = (fileId: number, text: string, kind: Choice["kind"]) =>
   useEngineQuery<Guess[]>(
-    `/review/${fileId}/search?q=${encodeURIComponent(text.trim())}`,
+    `/review/${fileId}/search?q=${encodeURIComponent(text.trim())}&kind=${kind}`,
     undefined,
     text.trim().length >= 2,
     true,
@@ -1273,7 +1273,7 @@ export interface Choice {
   /** The TMDB entry: a show's number, or a film's negated. */
   entryId: number;
   kind: "episode" | "movie" | "special";
-  /** Other files that are the same series or film, numbered from their names. */
+  /** Other files that are the same series or film, each placed by its own name. */
   also?: number[];
   /** The title whose match changes, all its files at once (instead of `also`). */
   title?: number;

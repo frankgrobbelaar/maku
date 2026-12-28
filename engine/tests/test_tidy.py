@@ -49,6 +49,11 @@ def reviewed(changes: Iterable[Proposed]) -> list[Reviewed]:
     return [Reviewed(str(p.change.source), p.change.kind, str(p.change.target)) for p in changes]
 
 
+def videos(root: Path) -> list[str]:
+    """Every video under the library folder, relative to it."""
+    return [name for name in where(root) if not name.endswith(".md")]
+
+
 def where(root: Path) -> list[str]:
     """Every file under the library folder, relative to it."""
     return sorted(str(path.relative_to(root)) for path in root.rglob("*") if path.is_file())
@@ -332,6 +337,163 @@ def test_a_film_in_two_files_is_filed_as_its_two_parts(
         f"{film} - pt2.mkv",
     ]
     assert proposal.duplicates == ()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "The Lantern Keeper (2016)/CD{}/The Lantern Keeper",
+        "The Lantern Keeper (2016)/Disc {}/The Lantern Keeper (2016)",
+        "The Lantern Keeper (2016) CD{}/The Lantern Keeper (2016)",
+        "The Lantern Keeper (2016)/The Lantern Keeper (2016) ({} of 2)",
+        "The Lantern Keeper (2016) {} of 2",
+        "The.Lantern.Keeper.2016.CD{}.DVDRip.XviD-GRP",
+        "The.Lantern.Keeper.2016.DVDRip.XviD.CD{}-GRP",
+        "The Lantern Keeper (2016) CD{} [DVDRip]",
+    ],
+)
+def test_a_film_in_several_files_is_filed_as_its_parts_however_theyre_named(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path, name: str
+):
+    # As copies of one film, all but one would be set aside.
+    library(conn, root, [f"Movies/{name.format(part)}.avi" for part in (1, 2)], minutes=52)
+    identify(with_key(paths), conn, internet())
+
+    proposal = propose(conn, day=NOW.date())
+
+    assert [p.change.target.name for p in proposal.changes] == [
+        "The Lantern Keeper (2016) - pt1.avi",
+        "The Lantern Keeper (2016) - pt2.avi",
+    ]
+    assert proposal.duplicates == ()
+
+
+def test_a_special_in_two_files_is_filed_as_its_two_parts(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = [f"Quiet Hours/Specials/The Night Train - Part {part}.avi" for part in ("One", "Two")]
+    library(conn, root, names, minutes=15)
+    identify(with_key(paths), conn, internet())
+
+    proposal = propose(conn, day=NOW.date())
+
+    season = r"TV\Quiet Hours (2015)\Season 00\Quiet Hours (2015)"
+    assert [str(p.change.target.relative_to(root)) for p in proposal.changes] == [
+        rf"{season} - S00E02 - The Night Train - pt1.avi",
+        rf"{season} - S00E02 - The Night Train - pt2.avi",
+    ]
+    assert proposal.duplicates == ()
+
+
+def test_a_film_whose_parts_are_counted_in_words_is_filed_as_them(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = [f"Movies/The Lantern Keeper (2016) - Part {part}.avi" for part in ("One", "Two")]
+    library(conn, root, names, minutes=52)
+    identify(with_key(paths), conn, internet())
+
+    proposal = propose(conn, day=NOW.date())
+
+    assert [p.change.target.name for p in proposal.changes] == [
+        "The Lantern Keeper (2016) - pt1.avi",
+        "The Lantern Keeper (2016) - pt2.avi",
+    ]
+
+
+@pytest.mark.parametrize("first", [1, 2])
+@pytest.mark.parametrize("name", ["The Night Train ({}).avi", "The Night Train - Part {}.avi"])
+def test_a_special_whose_parts_are_filed_one_at_a_time_keeps_them_all(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path, name: str, first: int
+):
+    # The owner left one out, or another app had it open: next time it's no copy of the one filed.
+    names = [f"Quiet Hours/Specials/{name.format(part)}" for part in (1, 2)]
+    library(conn, root, names, minutes=15)
+    identify(with_key(paths), conn, internet())
+    proposal = propose(conn, day=NOW.date())
+    assert len(proposal.changes) == 2
+
+    apply(conn, reviewed([proposal.changes[first - 1]]), now=NOW)
+    then = propose(conn, day=NOW.date())
+    apply(conn, reviewed(then.changes), now=NOW)
+
+    train = r"TV\Quiet Hours (2015)\Season 00\Quiet Hours (2015) - S00E02 - The Night Train"
+    assert then.duplicates == ()
+    assert videos(root) == [f"{train} - pt1.avi", f"{train} - pt2.avi"]
+
+
+def test_a_part_that_comes_before_the_others_is_filed_as_the_part_it_is(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    library(conn, root, ["Quiet Hours/Specials/The Night Train - Part 2.avi"], minutes=15)
+    identify(with_key(paths), conn, internet())
+    apply(conn, reviewed(propose(conn, day=NOW.date()).changes), now=NOW)
+
+    library(conn, root, ["Quiet Hours/Specials/The Night Train - Part 1.avi"], minutes=15)
+    identify(with_key(paths), conn, internet())
+    apply(conn, reviewed(propose(conn, day=NOW.date()).changes), now=NOW)
+
+    train = r"TV\Quiet Hours (2015)\Season 00\Quiet Hours (2015) - S00E02 - The Night Train"
+    assert videos(root) == [f"{train} - pt1.avi", f"{train} - pt2.avi"]
+
+
+def test_a_whole_special_and_a_better_part_of_it_both_stay(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    library(conn, root, ["Quiet Hours/Specials/The Night Train.avi"], minutes=30)
+    library(conn, root, ["Downloads/Quiet.Hours.S00E02.Part.1.1080p.WEB-DL.mkv"], minutes=15)
+    with conn:
+        conn.execute("UPDATE files SET probe = replace(probe, '540', '1080') WHERE id = 2")
+    identify(with_key(paths), conn, internet())
+
+    proposal = propose(conn, day=NOW.date())
+
+    assert proposal.duplicates == ()
+    assert [p.change.target.name for p in proposal.changes] == [
+        "Quiet Hours (2015) - S00E02 - The Night Train - pt1.mkv",
+        "Quiet Hours (2015) - S00E02 - The Night Train.avi",
+    ]
+
+
+def test_two_releases_of_a_special_cut_at_different_places_are_no_copies(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    # Part 1 of one and CD2 of the other would leave five minutes out.
+    for name, minutes in (("Part 1", 17), ("Part 2", 13), ("CD1", 12), ("CD2", 18)):
+        library(conn, root, [f"Quiet Hours/Specials/The Night Train - {name}.avi"], minutes)
+    identify(with_key(paths), conn, internet())
+
+    proposal = propose(conn, day=NOW.date())
+
+    assert proposal.changes == ()
+    assert len(proposal.skipped) == 4
+
+
+def test_two_copies_of_a_film_on_burnt_discs_are_copies(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = [f"Burnt/Disc {disc}/The Lantern Keeper (2016).avi" for disc in (2, 4, 12)]
+    library(conn, root, names, minutes=104)
+    identify(with_key(paths), conn, internet())
+
+    [duplicate] = propose(conn, day=NOW.date()).duplicates
+
+    assert (duplicate.label, len(duplicate.drop)) == ("The Lantern Keeper", 2)
+
+
+def test_a_film_in_disc_folders_that_keeps_its_names_keeps_its_parts(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = [f"Movies/The Lantern Keeper (2016)/CD{n}/The Lantern Keeper.avi" for n in (1, 2)]
+    library(conn, root, names, minutes=52)
+    with conn:
+        conn.execute("INSERT INTO settings (key, value) VALUES ('naming', '\"keep\"')")
+    identify(with_key(paths), conn, internet())
+
+    apply(conn, reviewed(propose(conn, day=NOW.date()).changes), now=NOW)
+
+    film = r"Movies\The Lantern Keeper (2016)\The Lantern Keeper"
+    assert videos(root) == [f"{film} - pt1.avi", f"{film} - pt2.avi"]
+    assert propose(conn, day=NOW.date()).changes == ()
 
 
 def test_one_file_named_part_2_is_a_whole_film(

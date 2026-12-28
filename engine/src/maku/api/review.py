@@ -62,7 +62,7 @@ class WaitingFile(ApiModel):
 class Choice(ApiModel):
     entry_id: int
     kind: Literal["episode", "movie", "special"] = "episode"
-    # Other files that are the same series or film, numbered from their names.
+    # Other files that are the same series or film, each placed by its own name.
     also: list[int] = Field(default_factory=list[int])
     # The file's number, when its name has none Maku can use.
     episode: int | None = None
@@ -114,11 +114,19 @@ def files_to_review(conn: Database, title: int | None = None) -> list[WaitingFil
 
 @router.get("/review/{file_id}/search")
 def search_catalog(
-    file_id: int, q: str, conn: Database, paths: Paths, web: Web, catalog: CatalogClient
+    file_id: int,
+    q: str,
+    conn: Database,
+    paths: Paths,
+    web: Web,
+    catalog: CatalogClient,
+    kind: Literal["episode", "movie", "special"] | None = None,
 ) -> list[Guess]:
-    """TMDB's shows and films for a name, scored against this file."""
+    """TMDB's shows and films for a name, scored against this file as what the owner says it is
+    (`kind`)."""
+    identifier = _identifier(paths, web, catalog)
     try:
-        found = _identifier(paths, web, catalog).search(conn, file_id, q)
+        found = identifier.search(conn, file_id, q, Kind(kind) if kind else None)
     except NoKeyError as error:
         raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from None
     except WebError as error:

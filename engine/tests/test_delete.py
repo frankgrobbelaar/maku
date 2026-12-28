@@ -3,6 +3,7 @@ History until the quarantine is cleared out."""
 
 import sqlite3
 import sys
+from collections.abc import Collection
 from datetime import datetime
 from pathlib import Path
 
@@ -35,13 +36,14 @@ def season(conn: sqlite3.Connection, tmp_path: Path) -> Path:
     return folder
 
 
-def quarantined(folder: Path) -> list[str]:
+def quarantined(folder: Path, before: Collection[Path]) -> list[str]:
+    """What a test set aside, by name, apart from what was there `before` it."""
     day = Path(folder.anchor) / QUARANTINE_FOLDER / NOW.date().isoformat()
-    return sorted(path.name for path in day.iterdir()) if day.is_dir() else []
+    return sorted(path.name for path in day.glob("*") if path not in before)
 
 
 def test_a_deleted_video_goes_to_quarantine_with_its_subtitles_and_can_come_back(
-    conn: sqlite3.Connection, season: Path
+    conn: sqlite3.Connection, season: Path, quarantine: frozenset[Path]
 ):
     episode = season / "Quiet Hours (2015) - S01E01.mkv"
 
@@ -49,7 +51,7 @@ def test_a_deleted_video_goes_to_quarantine_with_its_subtitles_and_can_come_back
 
     assert (done.moved, done.quarantined, done.problems) == (0, 1, ())
     assert sorted(path.name for path in season.iterdir()) == ["Quiet Hours (2015) - S01E02.mkv"]
-    assert quarantined(season) == [
+    assert quarantined(season, quarantine) == [
         "Quiet Hours (2015) - S01E01.en.srt",
         "Quiet Hours (2015) - S01E01.mkv",
     ]
@@ -184,7 +186,9 @@ def test_subtitles_another_copy_shares_stay_with_it(conn: sqlite3.Connection, tm
     assert sorted(path.name for path in folder.iterdir()) == ["Ep01.en.srt", "Ep01.mp4"]
 
 
-def test_subtitles_both_copies_share_go_once_with_them(conn: sqlite3.Connection, tmp_path: Path):
+def test_subtitles_both_copies_share_go_once_with_them(
+    conn: sqlite3.Connection, tmp_path: Path, quarantine: frozenset[Path]
+):
     library(conn, tmp_path / "Videos", ["Old/Ep01.mkv", "Old/Ep01.mp4"])
     folder = tmp_path / "Videos" / "Old"
     (folder / "Ep01.en.srt").write_text("subtitles")
@@ -192,4 +196,4 @@ def test_subtitles_both_copies_share_go_once_with_them(conn: sqlite3.Connection,
     done = delete(conn, [1, 2], now=NOW)
 
     assert done.problems == ()
-    assert quarantined(folder) == ["Ep01.en.srt", "Ep01.mkv", "Ep01.mp4"]
+    assert quarantined(folder, quarantine) == ["Ep01.en.srt", "Ep01.mkv", "Ep01.mp4"]

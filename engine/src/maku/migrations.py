@@ -254,4 +254,11 @@ MIGRATIONS: Final[tuple[str, ...]] = (
         PRIMARY KEY (title_id, position)
     ) STRICT;
     """,
+    # 3. Maku tells a long show's files apart by more: its seasons' own names, its films' and
+    #    specials' names, and its episodes' own titles, whatever numbers a release gives them. One
+    #    matched before may be another episode, so every file is looked up again by the next scan;
+    #    the owner's own choices stay.
+    """
+    UPDATE files SET identified_at = NULL WHERE pinned = 0;
+    """,
 )

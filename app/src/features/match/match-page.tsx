@@ -190,13 +190,13 @@ function MatchFile(props: {
   const navigate = useNavigate();
   const choose = useChooseMatch();
   const ignore = useIgnoreFile();
+  const [kind, setKind] = useState<Kind>(asKind(file.kind));
   const [search, setSearch] = useState("");
   const asked = useSettled(search, 350); // TMDB is asked once the owner stops typing
-  const found = useMatchSearch(file.id, asked);
+  const found = useMatchSearch(file.id, asked, kind);
   const searching = asked.trim().length >= 2;
   const guesses = searching ? (found.data ?? []) : file.guesses;
   const [picked, setPicked] = useState<number | null>(file.guesses[0]?.entryId ?? null);
-  const [kind, setKind] = useState<Kind>(asKind(file.kind));
   // An episode's season and number start as its name (or its folder) gives them; a special's
   // number starts blank. Season 0 holds the specials, which the kind says.
   const namedSeason = file.season ? String(file.season) : "";
@@ -210,6 +210,8 @@ function MatchFile(props: {
   const told = changed ? season : null;
   const where = numbered(kind, season, number);
   const [together, setTogether] = useState(true);
+  // A film is one file, with any others that hold the rest of it: episodes beside it aren't it.
+  const alike = forTitle || kind !== "movie" || file.kind === "movie" ? file.alike : [];
   const chosen = guesses.find((guess) => guess.entryId === picked) ?? null;
   const busy = choose.isPending || ignore.isPending;
 
@@ -231,7 +233,7 @@ function MatchFile(props: {
     // change to an episode's numbers.
     const given = number !== "" && (kind === "special" || number !== named);
     // A whole title goes at once, each file keeping its kind; or the file, with its alike.
-    const which = forTitle ? { title: forTitle.id } : { also: together ? file.alike : [] };
+    const which = forTitle ? { title: forTitle.id } : { also: together ? alike : [] };
     choose.mutate(
       {
         path: `/review/${file.id}`,
@@ -403,10 +405,11 @@ function MatchFile(props: {
             </div>
           )}
 
-          {file.alike.length > 0 && (
+          {alike.length > 0 && (
             <Together
               file={file}
-              others={props.next.filter((other) => file.alike.includes(other.id))}
+              kind={kind}
+              others={props.next.filter((other) => alike.includes(other.id))}
               season={told}
               wholeTitle={forTitle !== null}
               on={together}
@@ -442,7 +445,7 @@ function MatchFile(props: {
       {props.next.length > 0 && (
         <UpNext
           files={props.next.slice(0, 4)}
-          following={together ? file.alike : []}
+          following={together ? alike : []}
           deletes={props.deletes}
         />
       )}
@@ -620,6 +623,8 @@ function GuessOption(props: { guess: Guess; index: number; where: string | null 
 
 function Together(props: {
   file: WaitingFile;
+  /** What the owner says the files are. */
+  kind: Kind;
   others: WaitingFile[];
   /** The season the owner gave: the others whose names say none go there too. */
   season: number | null;
@@ -637,8 +642,12 @@ function Together(props: {
   );
   // "S02E04 and S02E05" when each has its season, else "Episodes 04 and 05".
   const coded = others.every((other) => other.season !== null);
-  const numbers = others.map((other) =>
-    coded && other.season !== null ? code(other.season, other.episode) : pad(other.episode),
+  const numbers = runs(others).map((run) =>
+    run
+      .map(({ season, episode }) =>
+        coded && season !== null ? code(season, episode) : pad(episode),
+      )
+      .join(" to "),
   );
   return (
     <label className="press flex min-h-13 cursor-pointer items-center gap-3 rounded-16 border border-edge bg-glass px-3.5 py-2">
@@ -663,11 +672,17 @@ function Together(props: {
             ? `Use this for its other ${count === 1 ? "file" : `${count} files`}`
             : `Use this for the ${count === 1 ? "other" : `${count} other`} ${tag}${count === 1 ? "file" : "files"} here`}
         </span>
-        {numbers.length > 0 && (
+        {props.kind === "special" && !props.wholeTitle ? (
           <span className="text-12 text-fg-muted">
-            {coded ? "" : numbers.length === 1 ? "Episode " : "Episodes "}
-            {listed(numbers)}, numbered from their names
+            {count === 1 ? "It" : "Each"} goes where its own name says
           </span>
+        ) : (
+          numbers.length > 0 && (
+            <span className="text-12 text-fg-muted">
+              {coded ? "" : others.length === 1 ? "Episode " : "Episodes "}
+              {listed(numbers)}, numbered from their names
+            </span>
+          )
         )}
       </span>
     </label>
@@ -824,6 +839,28 @@ function numbered(kind: Kind, season: number | null, number: string): string | n
 }
 
 /** "S03E08". */
+interface Numbered {
+  season: number | null;
+  episode: number;
+}
+
+/** Episodes in order, three or more that run on from each other as the first and the last. */
+function runs(episodes: Numbered[]): Numbered[][] {
+  const inOrder = episodes.toSorted(
+    (a, b) => (a.season ?? 0) - (b.season ?? 0) || a.episode - b.episode,
+  );
+  const found: Numbered[][] = [];
+  for (const each of inOrder) {
+    const run = found.at(-1);
+    const last = run?.at(-1);
+    if (run && last?.season === each.season && last.episode + 1 === each.episode) run.push(each);
+    else found.push([each]);
+  }
+  return found.flatMap((run) =>
+    run.length > 2 ? [[...run.slice(0, 1), ...run.slice(-1)]] : run.map((each) => [each]),
+  );
+}
+
 function code(season: number, episode: number): string {
   return `S${pad(season)}E${pad(episode)}`;
 }

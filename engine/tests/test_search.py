@@ -209,6 +209,7 @@ def test_says_where_a_video_filed_under_no_title_is(shelf: sqlite3.Connection):
             (8, "Lantern Opening Titles.mkv", "extra", "then"),  # an opening, filed under no title
             (9, "Lantern Night 01.mkv", None, None),  # still being read
             (10, "Lantern Gala.mkv", "sure", "then"),  # its title went
+            (11, "Lantern Row 01.mkv", "none", None),  # waits, and is looked up again besides
         ):
             shelf.execute(
                 """INSERT INTO files (id, folder_id, path, size, modified, found_at, seen_at,
@@ -219,7 +220,14 @@ def test_says_where_a_video_filed_under_no_title_is(shelf: sqlite3.Connection):
 
     places = {each.file_id: each.place for each in search(shelf, "lantern", TODAY).files}
 
-    assert places == {5: "match", 6: "aside", 8: "extra", 9: "reading", 10: "other"}
+    assert places == {
+        5: "match",
+        6: "aside",
+        8: "extra",
+        9: "reading",
+        10: "other",
+        11: "match",
+    }
 
 
 def test_the_api_answers_in_the_apps_own_words(client: TestClient, shelf: sqlite3.Connection):

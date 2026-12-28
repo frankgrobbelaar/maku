@@ -30,6 +30,12 @@ def test_an_episode_is_followed_by_the_rest_of_its_season_and_the_seasons_after(
     assert following(ALL, E3) == []
 
 
+def test_the_pieces_of_an_episode_play_in_their_order_before_the_next():
+    second, first = Video(7, 1, 2, "a - Part Two.avi", 2), Video(8, 1, 2, "b - Part One.avi", 1)
+
+    assert following([E3, second, E1, first], E1) == [first, second, E3]
+
+
 def test_specials_and_files_without_a_season_keep_to_themselves():
     assert following(ALL, SPECIAL_1) == [SPECIAL_2]
     assert following(ALL, LOOSE) == []

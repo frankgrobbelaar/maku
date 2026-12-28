@@ -12,7 +12,7 @@ from pathlib import PureWindowsPath
 from typing import cast
 
 from maku.core.media import media_from_ffprobe
-from maku.core.names import Kind, ParsedName, parse_name
+from maku.core.names import Kind, ParsedName, parse_name, pieces_of_one
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ def waiting(conn: sqlite3.Connection) -> list[Waiting]:
            WHERE matched IN ('unsure', 'none') AND gone_at IS NULL AND pinned = 0
            ORDER BY path"""
     ).fetchall()
-    parsed = {row["id"]: parse_name(PureWindowsPath(row["path"])) for row in rows}
+    parsed = {row["id"]: _named(row) for row in rows}
     found: list[Waiting] = []
     for row in rows:
         path = PureWindowsPath(row["path"])
@@ -83,8 +83,15 @@ def of_title(conn: sqlite3.Connection, title_id: int) -> list[Waiting]:
     if not rows:
         return []
     first, *others = rows
-    mine = parse_name(PureWindowsPath(first["path"]))
-    return [_waiting(first, mine, tuple(other["id"] for other in others))]
+    return [_waiting(first, _named(first), tuple(other["id"] for other in others))]
+
+
+def _named(row: sqlite3.Row) -> ParsedName:
+    return parse_name(PureWindowsPath(row["path"]), _minutes(row))
+
+
+def _minutes(row: sqlite3.Row) -> float | None:
+    return row["duration"] / 60 if row["duration"] else None
 
 
 def _waiting(row: sqlite3.Row, parsed: ParsedName, alike: tuple[int, ...]) -> Waiting:
@@ -93,7 +100,7 @@ def _waiting(row: sqlite3.Row, parsed: ParsedName, alike: tuple[int, ...]) -> Wa
         id=row["id"],
         path=row["path"],
         size=row["size"],
-        minutes=row["duration"] / 60 if row["duration"] else None,
+        minutes=_minutes(row),
         height=row["height"],
         codec=row["codec"],
         audio=audio,
@@ -106,8 +113,13 @@ def _waiting(row: sqlite3.Row, parsed: ParsedName, alike: tuple[int, ...]) -> Wa
 
 def _same_release(one: ParsedName, other: ParsedName) -> bool:
     """Files from one release: the same group tag, or the same title when there's no tag, and
-    numbered episodes both (a film or an extra beside them is something else)."""
-    if one.kind is not Kind.EPISODE or other.kind is not Kind.EPISODE:
+    episodes both or specials both. Of films (or an extra beside them, each something else) only
+    the pieces of one go together."""
+    if one.kind is not other.kind:
+        return False
+    if one.kind is Kind.MOVIE:
+        return pieces_of_one(one, other)
+    if one.kind not in (Kind.EPISODE, Kind.SPECIAL):
         return False
     if one.group or other.group:
         return (one.group or "").casefold() == (other.group or "").casefold()

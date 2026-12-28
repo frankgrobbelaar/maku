@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from maku.config import DataPaths
 from tests.fake_web import FakeWeb
-from tests.services import NAMESAKES, internet, with_key
+from tests.services import NAMESAKES, internet, market_street, with_key
 from tests.shelf import identify, library
 
 
@@ -99,6 +99,23 @@ def test_a_discs_film_is_scored_as_a_film_when_the_owner_searches(
 
     assert guesses[0]["title"] == "Northern Lights"
     assert "A film, like the file" in guesses[0]["reasons"]
+
+
+def test_a_search_takes_the_file_for_what_the_owner_says_it_is(
+    client: TestClient, paths: DataPaths, conn: sqlite3.Connection, root: Path, web: FakeWeb
+):
+    library(conn, root, ["Downloads/MKST 03.avi"], minutes=74)
+    identify(with_key(paths), conn, market_street())
+    web.answers.update(market_street().answers)
+    [file] = client.get("/review").json()
+
+    def found(**said: str) -> list[str]:
+        asked = {"q": "Market Street", **said}
+        guesses = client.get(f"/review/{file['id']}/search", params=asked).json()
+        return [guess["kind"] for guess in guesses]
+
+    assert found()[0] == "series"  # its name reads as an episode's
+    assert found(kind="movie")[:4] == ["movie"] * 4  # every film TMDB finds by the name
 
 
 def test_without_a_key_a_search_says_what_maku_needs(
