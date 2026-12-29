@@ -4,6 +4,7 @@ ways of their own."""
 
 import sqlite3
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import cast
 
@@ -15,8 +16,9 @@ from maku.core.names import Kind
 from maku.identify import Identifier, UnplacedError
 from maku.tmdb import API as TMDB
 from tests.fake_web import Asked, reply
-from tests.services import MARKET, market_street, with_key
+from tests.services import MARKET, internet, market_street, with_key
 from tests.shelf import NOW, identify, library
+from tests.tmdb_data import movie_details
 
 
 @pytest.fixture
@@ -505,6 +507,24 @@ def test_every_film_in_the_shows_folder_is_told_from_the_others(
     ]
     assert {row["kind"] for row in rows} == {"movie"}
     assert done.unsure == 0
+
+
+def test_a_film_tmdb_doesnt_list_isnt_its_series_film_of_the_year_before(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    # TMDB has "First Light" of 2017 and not "The Long Way Home" of 2018, named much alike and
+    # as long: the file waits for the owner, with the other as a guess.
+    first = movie_details(7401, "Harbour Patrol the Movie: First Light", date(2017, 7, 15), 98)
+    home = "Harbour Patrol/Movies/Harbour Patrol the Movie - The Long Way Home (2018).mkv"
+    library(conn, root, [home], minutes=97)
+
+    done = identify(paths, conn, internet(films={7401: first}))
+
+    assert matched(conn) == {home: None}
+    assert done.unsure == 1
+    row = conn.execute("SELECT matched, guesses FROM files").fetchone()
+    assert row["matched"] == "unsure"
+    assert "First Light" in row["guesses"]
 
 
 def test_films_kept_with_a_shows_specials_are_found(

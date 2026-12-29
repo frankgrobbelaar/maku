@@ -261,4 +261,14 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     """
     UPDATE files SET identified_at = NULL WHERE pinned = 0;
     """,
+    # 4. A film could be taken for another of its series, of the year before or after and named
+    #    much alike. Films and specials matched before may be another's, so they're looked up
+    #    again by the next scan, with the files still waiting for a match; a series' episodes and
+    #    the owner's own choices stay.
+    """
+    UPDATE files SET identified_at = NULL
+        WHERE pinned = 0
+          AND (matched IN ('none', 'unsure') OR season IS NULL OR season = 0
+               OR title_id IN (SELECT id FROM titles WHERE kind <> 'series'));
+    """,
 )

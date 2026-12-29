@@ -112,7 +112,10 @@ such one, the name is searched for. Then, for each other group:
    −15 beyond ("98 min, not 112"). An episode's varies around the show's: +5 within a quarter (or
    3 minutes), −15 beyond. A series' films have names much alike, and their numbers tell them
    apart: `Starfall II` is `Starfall 2` and never `Starfall 3`, and one with a number the title
-   lacks is never sure by its name alone.
+   lacks is never sure by its name alone. They're as long as each other and a year apart, too:
+   a film whose name is only nearly an entry's (less than `FILMS_NAME` alike) is sure by a year
+   that is the entry's own, never by the one next to it (`_anothers_name`). `Harbour Patrol the
+   Movie - The Long Way Home (2018)` isn't First Light of 2017, when that's all TMDB has.
 3. **Sure is 75, and clear of any namesake.** A guess at least that sure is taken, unless a guess
    whose names fit as well (a film of the same name from another year, a series and its remake)
    is sure too or less than 10 behind it: either could be the one (`sure_of`). A guess taken

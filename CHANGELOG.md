@@ -8,6 +8,12 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+### Fixed
+- A film could be taken for another of its series from the year before or after, named much alike
+  and as long, when that one was all TMDB found for its name. It waits for you now, with that one
+  as a guess. The next scan looks up your films and specials again, except the ones you matched
+  yourself.
+
 ## 1.7.0 - 2026-12-29
 
 ### Added

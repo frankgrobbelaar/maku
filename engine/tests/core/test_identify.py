@@ -670,6 +670,33 @@ def test_a_film_whose_name_is_no_title_of_theirs_waits(name: str, minutes: float
     assert sure_of(group, guesses(group, [], found)) is None
 
 
+def test_a_film_named_nearly_as_its_series_film_of_the_year_before_waits():
+    # A series' films are named much alike, as long as each other and a year apart.
+    first = film(movie_details(1, "Harbour Patrol the Movie: First Light", date(2017, 7, 15), 98))
+    home = film(
+        movie_details(2, "Harbour Patrol the Movie: The Long Way Home", date(2018, 7, 13), 97)
+    )
+    where = r"D:\Videos\Harbour Patrol\Movies\Harbour Patrol the Movie"
+    group = film_file(rf"{where} - The Long Way Home (2018).mkv", 97)
+
+    assert sure_of(group, guesses(group, [first])) is None  # all a search for its name found
+    assert sure_of(group, guesses(group, [], [first])) is None  # or its series' films hold
+    best = sure_of(group, guesses(group, [first, home]))
+    assert best is not None
+    assert best.entry.id == -2
+
+
+def test_a_film_named_as_one_is_that_one_by_the_year_it_came_out_abroad():
+    first = film(movie_details(1, "Harbour Patrol the Movie: First Light", date(2017, 7, 15), 98))
+    path = r"D:\Videos\Harbour Patrol\Movies\Harbour Patrol the Movie - First Light (2018).mkv"
+    group = film_file(path, 98)
+
+    for found in (guesses(group, [first]), guesses(group, [], [first])):
+        best = sure_of(group, found)
+        assert best is not None
+        assert best.entry.id == -1
+
+
 def test_a_count_says_nothing_of_which_of_a_years_two_films_it_is():
     # The name of one is more like the file's, and tells nothing.
     marta = film(movie_details(1, "Harbour Patrol: Marta", date(1993, 3, 6), 70))

@@ -2,7 +2,9 @@
 and scoring TMDB's shows and films (entries, core/catalog.py) against them.
 
 A series' films share its name, so a film goes by its own: with or without the series' before it,
-by its year, and by its length. The films of its collection are scored all together.
+by its year, and by its length. The films of its collection are scored all together, and as
+they're named much alike, as long as each other and a year apart, a name that's only nearly a
+film's is that film's by its own year alone, never by the year next to it.
 
 Every guess gets a confidence from 0 to 100 and the reasons for it, in the words the review screen
 shows. Maku accepts a guess on its own only when it's sure; the rest wait for the owner.
@@ -805,8 +807,8 @@ def _guess(group: Group, entry: Entry, rank: int | None) -> Guess:
 
     if rank == 0:
         score += 5  # TMDB ranked it first
-    if group.movie and group.year is None and name < FILMS_NAME:
-        score = min(score, SURE - 1)  # a series' films have names much alike: a year would tell
+    if _anothers_name(group, name, entry):
+        score = min(score, SURE - 1)
     if group.ripped and not as_long_as(group, entry):
         score = min(score, SURE - 1)  # a disc's other titles are ripped under the film's name too
     if group.in_pieces and group.year is None and not as_long_as(group, entry):
@@ -816,6 +818,16 @@ def _guess(group: Group, entry: Entry, rank: int | None) -> Guess:
     if _counted_otherwise(group, entry):
         score = min(score - 20, SURE - 1)
     return Guess(entry, max(0, min(100, round(score))), tuple(reasons), name)
+
+
+def _anothers_name(group: Group, alike: float, entry: Entry) -> bool:
+    """Whether a film's name may as well be another's of its series, which are named much alike,
+    as long as each other and a year apart: it's only nearly the entry's (`alike`), and no year
+    that is the entry's tells them apart. A year one off doesn't: "The Long Way Home" of 2018
+    isn't "First Light" of 2017."""
+    if not group.movie or alike >= FILMS_NAME:
+        return False
+    return group.year is None or not _year_fits(group, entry)
 
 
 def _of_another_number(group: Group, titles: Sequence[str]) -> bool:
