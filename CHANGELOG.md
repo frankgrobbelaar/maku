@@ -8,6 +8,8 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+## 1.7.0 - 2026-12-29
+
 ### Added
 - A long show's seasons are found however they're named: by number, by a season's own name ("The
   Harbour Line Outer Isles", or a folder "02 - Outer Isles" in the show's), as a series of their
