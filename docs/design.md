@@ -183,5 +183,10 @@ node scripts/design-snapshot.mjs --design <folder>
 
 The README's pictures are in [readme/](readme/): `download.svg`, the README's download button
 (Velvet's crimson pill, its words drawn as outlines so it looks the same wherever the README is
-read), and Maku's own screens. Like the boards, they show made-up titles only: no real series,
-film, artwork or video, and no media server app named.
+read), and Maku's own screens, at 1280 × 800, about the window as it first opens: rendered from
+its tests in Maku's own type, Velvet in dark, with release tags taken out of the tests' file names.
+`schemes.png` is Home in the four schemes, each dark with its light over it. Like the boards, they
+show made-up titles only: no real series, film, artwork or video (posters are Maku's placeholders,
+the player's picture and a video's stills stand-ins), and no media server app named. They're taken
+again when the screens they show change, the window's frame around them included. To refresh
+them, ask Claude.

@@ -36,19 +36,34 @@ server finds every file where it should be.
 One series per folder, seasons in folders of their own, films loose or filed, or everything in one
 heap: Maku reads every video (length, picture, sound and subtitles) and finds each one on TMDB,
 with your own free key. It reads names as releases write them, "The.Harbour.Line.S02E03.1080p" or
-"Starfall.2008.EXTENDED.BluRay" alike. Anything it isn't sure of waits for you on "Which title is
-this?", with stills and a quick look at the file.
+"Starfall.2008.EXTENDED.BluRay" alike, and finds a long show's seasons by their numbers or their
+own names, specials by theirs, a film among its series' films, two episodes in one file, or one
+episode in two. Anything it isn't sure of waits for you on "Which title is this?", with stills and
+a quick look at the file.
 
 ![Which title is this? Stills, what reading the file showed, and Maku's best guesses](docs/readme/match.png)
+
+A match that's wrong is put right at any time, from the video's own menu: "Change match…" asks
+about that one video, with Maku's guesses and the series or film it's matched to now, and only
+that video moves. What you choose is remembered, so no rescan undoes it.
+
+![Change match: one video asked about alone, the film it's matched to now marked](docs/readme/change-match.png)
 
 ### 2. See what's missing
 
 Every title gets a page: what it's about, its seasons, an episode map, the episodes that aired
-that you don't have, and a gap report beside the files. Keep your own links with it too (its
-IMDb page, a fan wiki, a trailer), beside its page on TMDB, each opened in your browser. Films TMDB keeps together are one
-collection, with the films you don't have yet in their places, and Maku keeps watching for new
-ones. The Library lays the episodes of your shows along the days they air: the last four weeks,
-so you see what you've missed, and all that's still to come, each saying whether you have it.
+that you don't have, and a gap report beside the files. An episode or a video opens as a card
+with a picture from it, and the poster is yours to choose. Keep your own links with it too (its
+IMDb page, a fan wiki, a trailer), beside its page on TMDB, each opened in your browser.
+
+![A series' page: its seasons, the episode map and what it's about, with your links](docs/readme/title.png)
+
+Films TMDB keeps together are one collection, with the films you don't have yet in their places,
+and Maku keeps watching for new ones. The Library lays the episodes of your shows along the days
+they air: the last four weeks, so you see what you've missed, and all that's still to come, each
+saying whether you have it. It keeps the order you pick, a page you go back to is as you left it,
+and the search at the top finds a series or film by any name it goes by, an episode by its number
+or name, and a video by its file's name.
 
 ![The Library: your series, with the days their episodes air along the top](docs/readme/library.png)
 
@@ -173,9 +188,10 @@ doesn't get around copy protection: it reads the files you made, it doesn't unlo
 only with videos you have the right to keep and watch: Maku is not for piracy, in any form.
 
 Maku contains no video, artwork or other media. The titles in these pictures are made up, the
-posters are Maku's own placeholders and the video playing is a stand-in. TMDB, where Maku looks
-titles up, is its owner's trademark, and Maku isn't affiliated with or endorsed by it, nor by any
-media server app. This product uses the TMDB API but is not endorsed or certified by TMDB.
+posters are Maku's own placeholders and the video playing and its stills are stand-ins. TMDB,
+where Maku looks titles up, is its owner's trademark, and Maku isn't affiliated with or endorsed
+by it, nor by any media server app. This product uses the TMDB API but is not endorsed or
+certified by TMDB.
 
 ## Download
 
