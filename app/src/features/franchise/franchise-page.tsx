@@ -11,6 +11,7 @@ import {
   ListHeadSkeleton,
   Loading,
   RowsSkeleton,
+  SearchSkeleton,
 } from "@/components/skeleton";
 import { keepSort, keptSort, SortControl } from "@/components/sort-control";
 import { StatusShape } from "@/components/status";
@@ -100,6 +101,7 @@ export function FranchisePage() {
           <HeaderSkeleton />
           <div className="flex flex-col gap-4">
             <ListHeadSkeleton />
+            <SearchSkeleton />
             {view === "list" ? <RowsSkeleton count={6} /> : <CardsSkeleton count={8} />}
           </div>
         </Loading>
@@ -154,15 +156,6 @@ export function FranchisePage() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {(all.length > 1 || query) && (
-              <SearchField
-                value={query}
-                onChange={setQuery}
-                label={`Search ${found.name}`}
-                placeholder={`Search ${all.length} ${many}`}
-                className="w-56"
-              />
-            )}
             <SortControl
               value={sort}
               onChange={setSort}
@@ -182,6 +175,15 @@ export function FranchisePage() {
             )}
           </div>
         </div>
+        {/* On a line of its own: beside the order and the view it squeezed them. */}
+        {(all.length > 1 || query) && (
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            label={`Search ${found.name}`}
+            placeholder={`Search ${all.length} ${many}`}
+          />
+        )}
         {items.length === 0 ? (
           <NoMatches>
             No {one} in {found.name} goes by “{query.trim()}”.

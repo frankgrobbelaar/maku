@@ -3,13 +3,26 @@ import { useLocation } from "react-router";
 
 /**
  * Where the owner was, kept while Maku is open: how far a page was scrolled, how far a list in it
- * was, and what was picked on it (a title's season). Going back to a page, by Back, its
- * breadcrumb or the nav rail, finds it as it was left. Maku forgets it all when it closes; the
- * order a list was put in is kept for good (`keptSort` in `components/sort-control.tsx`).
+ * was, what was picked on it (a title's season), and the page of the Library's that was open
+ * last. Going back to a page, by Back, its breadcrumb or the nav rail, finds it as it was left.
+ * Maku forgets it all when it closes; the order a list was put in is kept for good (`keptSort` in
+ * `components/sort-control.tsx`).
  */
 const pages = new Map<string, { view: string; top: number }>();
 const lists = new Map<string, number>();
 const picks = new Map<string, string>();
+let libraryPlace: string | null = null;
+
+/** The page of the Library's the owner was on last while Maku is open, as its address with its
+ * search ("/titles/7?q=fog"), or null while none was opened: the nav rail's Library tile leads
+ * back to it from another place. */
+export function keptLibraryPlace(): string | null {
+  return libraryPlace;
+}
+
+export function keepLibraryPlace(place: string) {
+  libraryPlace = place;
+}
 
 /** What was picked on a page last time while Maku is open (a title's season), or null. */
 export function keptPick(key: string): string | null {
@@ -34,6 +47,7 @@ export function forgetPlaces() {
   pages.clear();
   lists.clear();
   picks.clear();
+  libraryPlace = null;
 }
 
 /** What the owner does that takes over from putting the page back. */

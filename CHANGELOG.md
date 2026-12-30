@@ -16,6 +16,19 @@ shows these notes when it offers the update.
   for the Library and for the collections' pages each, after a restart too. The films a
   collection is missing are rows in the list as well, dotted and fainter, and open the same
   card.
+- The Library's tile brings you back where you were. Open a series, a film or a collection,
+  go to Home, Settings or anywhere else, and the Library's tile in the nav rail opens that
+  page again, as you left it (the shelf with what you searched for, too), so you needn't find
+  it a second time. From a page of the Library's, the tile leads to the shelf. Maku keeps the
+  place while it's open.
+
+### Changed
+- The search on the Library and on a collection's page has a line of its own, under the order
+  and the view: beside them it squeezed the row.
+- "Which title is this?": the search is above the guesses, in one box with them, as the
+  episodes' list has its own. The box keeps one height and scrolls in its place, so what a
+  search finds no longer pushes the search field and the rest of the page about while you
+  type.
 
 ## 1.10.0 - 2026-12-30
 

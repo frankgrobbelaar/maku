@@ -175,11 +175,19 @@ Everything decided so far. Don't ask again; change only with the owner.
   as Home's "Most missing first"; films alone, which have no "Most missing", show by release
   date). While Maku is open, going back to a page finds it where it was scrolled, and a series
   on the season picked with its list where it was; with none picked, a series opens on the season
-  of the video Continue watching would play, that video in view.
+  of the video Continue watching would play, that video in view. From another place, the
+  Library's tile leads back to the page of the Library's that was open last, a title, a
+  collection or the shelf as it was searched (the owner, 2026-12-30: "when we come back to
+  library it must be on the last page we were on, so we dont have to search and go into the
+  item again"); from a page of the Library's it leads to the shelf (Claude's choice: the shelf
+  stays one click away). What's asked of a title (its match, its subtitles) isn't a place to
+  come back to, and Maku forgets the place when it closes.
 - **Cards or a list** (the owner, 2026-12-30, for Maku and Kura: "Also everywhere we see the
   card view, add the ability to see cards or a list please"; of boards 2.3 and 2.4: "Yes build
   it"): the Library's shelf and a collection's films show as poster cards or as a list, picked
-  with two icons beside the order (the search, the order, then the view). A row is a title:
+  with two icons beside the order (the order, then the view; the search has a line of its own
+  under them since 2026-12-30, the owner: "the row with the search, sort tabs, etc are too
+  squashed now, move the search onto its own line"). A row is a title:
   its poster small, its name and what it is, then for a series how much of it is there ("287
   of 291 · 99%", the percent only while something's missing, and a thin bar) and where it
   stands (missing, complete, airing), as its card says them; a film's row, and a collection's,
@@ -233,6 +241,14 @@ Everything decided so far. Don't ask again; change only with the owner.
   of these", under a list of specials, files an extra the list doesn't name. There's no list
   for a film, for a whole title's change, or when a list can't be had: then the number boxes,
   as before. The Tab key stops at the list once; the arrow keys, Home and End go along it.
+- **The match screen's search** (the owner, 2026-12-30: "when we search the results appear
+  above the search part, and it loses focus on the search as the results appear. Keep the
+  search above the results and make the results box a fixed height so this does not expand
+  like this"): on "Which title is this?", the search for another series or film is at the top
+  of one box with the guesses, as the episodes' list has its own. The box keeps one height
+  (three guesses' worth) and scrolls in its place, so what's found never moves the field or the
+  page under it; what Maku says instead of a list ("Searching…", nothing found, no guess, no
+  TMDB key) is in the box too, and a guess picked by its number brings the box back to its top.
 - **Specials have a folder of their own** (the owner, 2026-12-30, of specials Kura had filed with
   the films: "so that they do not get grouped under movies", "Make sure this is the case for
   both maku and kura"): a special that's a title of its own, one video, is filed under

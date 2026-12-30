@@ -4,7 +4,7 @@ import { AddFirstFolder } from "@/components/add-folder";
 import { EmptyState, ShelfIllustration } from "@/components/empty-state";
 import { EngineProblem } from "@/components/engine-problem";
 import { NoMatches, SearchField, useAddressSearch } from "@/components/search-field";
-import { CardsSkeleton, Loading, RowsSkeleton } from "@/components/skeleton";
+import { CardsSkeleton, Loading, RowsSkeleton, SearchSkeleton } from "@/components/skeleton";
 import { asSort, keepSort, keptSort, SortControl } from "@/components/sort-control";
 import { ShelfCard } from "@/components/title-card";
 import {
@@ -77,15 +77,6 @@ export function LibraryPage() {
         </div>
         {shelved && (
           <div className="flex flex-wrap items-center gap-3">
-            {(all.length > 1 || query) && (
-              <SearchField
-                value={query}
-                onChange={setQuery}
-                label="Search the shelf"
-                placeholder="Search the shelf"
-                className="w-64"
-              />
-            )}
             <SortControl value={sort} onChange={setSort} />
             <ViewControl value={view} onChange={setView} />
           </div>
@@ -105,7 +96,10 @@ export function LibraryPage() {
       )}
       {working && !empty && !franchises.data && (
         <Loading label="Loading the shelf" queries={[folders, franchises]}>
-          {view === "list" ? <RowsSkeleton count={8} /> : <CardsSkeleton count={12} />}
+          <div className="flex flex-col gap-4">
+            <SearchSkeleton />
+            {view === "list" ? <RowsSkeleton count={8} /> : <CardsSkeleton count={12} />}
+          </div>
         </Loading>
       )}
       {working && folders.data && !empty && franchises.data?.length === 0 && (
@@ -119,6 +113,15 @@ export function LibraryPage() {
           <h2 id="shelf-heading" className="sr-only">
             Series and films
           </h2>
+          {/* On a line of its own: beside the order and the view it squeezed them. */}
+          {(all.length > 1 || query) && (
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              label="Search the shelf"
+              placeholder="Search the shelf"
+            />
+          )}
           {found.length === 0 ? (
             <NoMatches>Nothing on the shelf goes by “{query.trim()}”.</NoMatches>
           ) : (

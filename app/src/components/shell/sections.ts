@@ -38,6 +38,15 @@ export function sectionOf(pathname: string, search: string): string {
   const ofLibrary = forTitle || (asked.has("file") && asked.get("from") !== "tidy");
   if (first === "match") return ofLibrary ? "/library" : "/tidy";
   if (first === "subtitles") return forTitle ? "/library" : "/";
-  if (["library", "franchises", "titles"].includes(first)) return "/library";
+  if (LIBRARY_PAGES.includes(first)) return "/library";
   return ["", "scan"].includes(first) ? "/" : `/${first}`;
+}
+
+const LIBRARY_PAGES = ["library", "franchises", "titles"];
+
+/** Whether an address is one of the Library's own pages: the shelf, a collection or a title.
+ * What's asked of a title (its match, its subtitles) lights the Library's tile too, but is a
+ * thing to do, not a place to come back to. */
+export function isLibraryPage(pathname: string): boolean {
+  return LIBRARY_PAGES.includes(pathname.split("/")[1] ?? "");
 }

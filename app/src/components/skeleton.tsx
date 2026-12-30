@@ -66,6 +66,11 @@ export function ListHeadSkeleton({ sort = true }: { sort?: boolean }) {
   );
 }
 
+/** A list's own search, on the line it takes above the list. */
+export function SearchSkeleton() {
+  return <Skeleton className="h-11 w-full rounded-full" />;
+}
+
 /** Poster cards, as the shelf and a collection's films lay them out. */
 export function CardsSkeleton({ count = 6 }: { count?: number }) {
   return (

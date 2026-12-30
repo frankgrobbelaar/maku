@@ -86,7 +86,8 @@ and [../CLAUDE.md](../CLAUDE.md).
 - A list of titles shows as poster cards or as a list (boards 2.3 and 2.4): `TitleGroups`
   (`components/title-groups.tsx`) is given the view and each title as a `card` and as a `row`,
   and lays either out under the same headings, a group's rows in one glass panel with a rule
-  between them. `ViewControl` sits right after the sort, and the choice is kept as the order
+  between them. `ViewControl` sits right after the sort (the list's search on a line of its
+  own under them, where it doesn't squeeze them), and the choice is kept as the order
   is (`useKeptView`, `keptView` and `keepView` in `components/view-control.tsx`; the
   Library's and the collections' pages' apart, cards till a list is picked). A row
   (`components/title-row.tsx`: `ROW`, `RowWords`, `RowEnd`, `RowTag`) says what its card says,
@@ -108,7 +109,11 @@ and [../CLAUDE.md](../CLAUDE.md).
   its data is in, `view` naming what it shows (its order and search: another view starts at the
   top). A list inside a page keeps its own (`keptListTop`, `keepListTop`), as a series' season
   does, and the season picked is kept with it (`keptPick`, `keepPick`); with none picked, a
-  series opens on the season of the video Continue watching would play, that video in view.
+  series opens on the season of the video Continue watching would play, that video in view. The
+  nav rail notes the page of the Library's that's open (`keepLibraryPlace`; `isLibraryPage` in
+  `components/shell/sections.ts`: the shelf, a collection, a title, not what's asked of one),
+  and from another place its Library tile leads back there; from a page of the Library's, to
+  the shelf.
 - A list that grows long has a search (`components/search-field.tsx`), shown once there's more
   than one thing in it: it narrows the list as you type, wanting every word however it's written
   (`lib/search.ts`), keeps to the page's address (`?q=`) so going back finds it, and says when

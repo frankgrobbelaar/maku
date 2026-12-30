@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { Link, MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { Job, ProposedChange, QueueStatus, RunningJob, TidyProposal } from "@/lib/engine";
 import { NO_SCAN } from "@/test/engine";
@@ -63,6 +63,90 @@ describe("NavRail", () => {
     ["/settings/about", "Settings"],
   ])("keeps the place of %s lit: %s", (page, tile) => {
     expect(litOn(page)).toEqual([tile]);
+  });
+});
+
+/** The page that's open, as its address. */
+function Where() {
+  const { pathname, search } = useLocation();
+  return <p>{`At ${pathname}${search}`}</p>;
+}
+
+/** The nav rail with `page` open, and links to `others` as a page's own would lead there. */
+function openOn(page: string, others: string[] = []) {
+  render(
+    <MemoryRouter initialEntries={[page]}>
+      <NavRail />
+      <Where />
+      {others.map((other) => (
+        <Link key={other} to={other}>{`Go to ${other}`}</Link>
+      ))}
+    </MemoryRouter>,
+  );
+}
+
+const tile = (name: string) => within(screen.getByRole("navigation")).getByRole("link", { name });
+const go = (to: string) => fireEvent.click(screen.getByRole("link", { name: `Go to ${to}` }));
+
+describe("the Library's tile", () => {
+  it.each([
+    ["a title", "/titles/7"],
+    ["a title's videos searched", "/titles/7?q=fog"],
+    ["a collection with what it lacks put in", "/franchises/3?missing="],
+    ["the shelf searched, in an order of its own", "/library?sort=missing&q=dra"],
+  ])("leads back to %s from another place, where the owner left the Library", (_, page) => {
+    openOn(page);
+
+    fireEvent.click(tile("Settings"));
+    expect(screen.getByText("At /settings")).toBeInTheDocument();
+    expect(tile("Library")).toHaveAttribute("href", page);
+
+    fireEvent.click(tile("Library"));
+    expect(screen.getByText(`At ${page}`)).toBeInTheDocument();
+  });
+
+  it("leads to the shelf from a page of the Library's", () => {
+    openOn("/titles/7");
+
+    expect(tile("Library")).toHaveAttribute("href", "/library");
+    fireEvent.click(tile("Library"));
+
+    expect(screen.getByText("At /library")).toBeInTheDocument();
+    // And the shelf is where the Library was left now.
+    fireEvent.click(tile("Home"));
+    expect(tile("Library")).toHaveAttribute("href", "/library");
+  });
+
+  it("leads to the shelf while no page of the Library's was opened", () => {
+    openOn("/settings");
+
+    expect(tile("Library")).toHaveAttribute("href", "/library");
+  });
+
+  it("comes back to a title's page, not to what was asked of the title there", () => {
+    openOn("/titles/7", ["/match?title=7", "/subtitles?title=7&season=1"]);
+
+    go("/match?title=7");
+    expect(tile("Library")).toHaveAttribute("href", "/library"); // lit: its tile is the shelf's
+    fireEvent.click(tile("History"));
+    expect(tile("Library")).toHaveAttribute("href", "/titles/7");
+
+    fireEvent.click(tile("Library"));
+    go("/subtitles?title=7&season=1");
+    fireEvent.click(tile("Convert"));
+    expect(tile("Library")).toHaveAttribute("href", "/titles/7");
+  });
+
+  it("keeps the other places' tiles leading to their own first page", () => {
+    openOn("/titles/7");
+
+    fireEvent.click(tile("Settings"));
+
+    expect(
+      ["Home", "Tidy up", "Convert", "History", "Settings"].map((name) =>
+        tile(name).getAttribute("href"),
+      ),
+    ).toEqual(["/", "/tidy", "/convert", "/history", "/settings"]);
   });
 });
 

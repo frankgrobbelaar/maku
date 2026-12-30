@@ -318,6 +318,28 @@ describe("FranchisePage", () => {
     expect(screen.queryByText("Not in library")).not.toBeInTheDocument();
   });
 
+  it("gives the films' search a line of its own, under the order and the view", async () => {
+    fakeEngine({
+      "/franchises/7": COLLECTION,
+      "/franchises/7/missing": { titles: [ORIGINS], looking: false },
+    });
+    renderWithEngine(<FranchisePage />, "/franchises/7");
+
+    const search = await screen.findByRole("searchbox", { name: "Search The Starfall Collection" });
+    const order = screen.getByRole("radiogroup", { name: "Sort by" });
+    const row = order.parentElement;
+
+    // The order, the view and Missing films share the heading's line; the search follows on
+    // its own.
+    expect(row).toContainElement(screen.getByRole("radiogroup", { name: "View as" }));
+    expect(row).toContainElement(await screen.findByRole("button", { name: "Missing films 1" }));
+    expect(row).not.toContainElement(search);
+    expect(order.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(search.closest("label")?.parentElement).toBe(
+      screen.getByRole("region", { name: "Films" }),
+    );
+  });
+
   it("shows its films as a list when List is picked, the ones it lacks as rows too", async () => {
     fakeEngine({
       "/franchises/7": COLLECTION,
@@ -607,6 +629,26 @@ describe("FranchisePage", () => {
     // Under the header's shape, rows in a panel where cards would stand in a grid.
     expect(loading.querySelector(".rounded-20.bg-glass")).not.toBeNull();
     expect(loading.querySelector(".grid")).toBeNull();
+  });
+
+  it("holds the search's line while it loads, so the films don't jump as they come", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    renderWithEngine(<FranchisePage />, "/franchises/7");
+
+    const loading = await screen.findByRole("status", { name: "Loading the collection" });
+
+    // A pill the search's height, on the line the search takes, then the cards' shapes.
+    const search = loading.querySelector(".h-11.rounded-full");
+    const cards = loading.querySelector(".grid");
+    expect(search).not.toBeNull();
+    expect(cards).not.toBeNull();
+    expect(
+      (search as Element).compareDocumentPosition(cards as Element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("says when the engine couldn't find it", async () => {

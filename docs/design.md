@@ -158,6 +158,11 @@ lists (before → after), toasts with Undo, and dialogs.
   Under the guesses a line says what confirming does ("It stays where it is." or "Only this
   video moves."). Back on the page it came from, a note says where the video went, with "Open
   it".
+- **The guesses and their search**: on "Which title is this?", the guesses sit in one box with
+  the search for another series or film as its first row, as the episodes' list under it has
+  its own. The box keeps one height, three guesses' worth, and scrolls in its place: what a
+  search finds, "Searching…" or "Nothing by that name" takes the guesses' place inside it, and
+  nothing under it moves. Fewer than three guesses leave the rest of the box empty.
 - **A file's episode, picked from its show's own list**
   ([board 3.3](design/screens/13-match-list.html)): on "Which title is
   this?", under "It is a", the series picked lists its episodes or its specials in a box that
@@ -172,7 +177,8 @@ lists (before → after), toasts with Undo, and dialogs.
 - **Cards or a list** (boards [2.3](design/screens/17-library.html) and
   [2.4](design/screens/18-collection.html)): wherever the library's titles are poster cards,
   two icons in a well right after the sort ("View as": Cards, List) show them as a list
-  instead. A group's rows share one glass panel under its heading, a rule between them; a row
+  instead. The list's search has a line of its own under them, the full width of the page. A
+  group's rows share one glass panel under its heading, a rule between them; a row
   is 60 px at least, its poster 32 px wide, its name in extra bold with what it is under it,
   and for a series at its right how much is there in Geist Mono ("287 of 291 · 99%", the
   percent only while something's missing), a 72 px bar and where it stands, by shape and a

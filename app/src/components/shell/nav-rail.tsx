@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router";
 import { progress } from "@/lib/convert";
 import {
@@ -8,8 +9,9 @@ import {
   useScanGlance,
   useTidyGlance,
 } from "@/lib/engine";
+import { keepLibraryPlace, keptLibraryPlace } from "@/lib/kept";
 import { cn } from "@/lib/utils";
-import { sectionOf, sections } from "./sections";
+import { isLibraryPage, sectionOf, sections } from "./sections";
 
 /** What a place has going on, over its tile, as the boards show it: solid amber for what waits
  * for the owner ("Tidy up 56"), tinted for what's under way ("Convert 63%"). */
@@ -26,11 +28,19 @@ export type Badges = Partial<Record<string, Badge>>;
 /**
  * The main navigation. A column of tiles beside the page; in a compact window (under 900 px) the
  * tiles flow into a row on top. It never scrolls with the page. The section a page sits in stays
- * lit while it's open (a title's page lights Home), and a tile's badge says what's going on there.
+ * lit while it's open (a title's page lights the Library), and a tile's badge says what's going
+ * on there. From another place, the Library's tile leads back to the page of the Library's the
+ * owner was on last (a title, a collection, the shelf as it was searched), so it needn't be found
+ * again; from a page of the Library's, to the shelf.
  */
 export function NavRail({ badges = {} }: { badges?: Badges }) {
   const location = useLocation();
   const lit = sectionOf(location.pathname, location.search);
+  const here = `${location.pathname}${location.search}`;
+  useEffect(() => {
+    if (isLibraryPage(location.pathname)) keepLibraryPlace(here);
+  }, [location.pathname, here]);
+  const library = lit === "/library" ? null : keptLibraryPlace();
   return (
     <nav
       aria-label="Main"
@@ -42,7 +52,7 @@ export function NavRail({ badges = {} }: { badges?: Badges }) {
           return (
             <Link
               key={path}
-              to={path}
+              to={path === "/library" ? (library ?? path) : path}
               aria-current={path === lit ? "page" : undefined}
               className={cn(
                 "press relative flex min-h-16 flex-[1_1_72px] flex-col items-center justify-center gap-1 rounded-16 px-1 py-1.5 font-bold text-11",

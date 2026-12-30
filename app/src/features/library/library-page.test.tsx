@@ -294,6 +294,24 @@ describe("LibraryPage", () => {
     expect(screen.getByText("Special · 2009")).toBeInTheDocument();
   });
 
+  it("gives the shelf's search a line of its own, under the order and the view", async () => {
+    engineWith();
+    renderLibrary();
+
+    const search = await screen.findByRole("searchbox", { name: "Search the shelf" });
+    const order = screen.getByRole("radiogroup", { name: "Sort by" });
+    const view = screen.getByRole("radiogroup", { name: "View as" });
+
+    // The order and the view stay beside the page's title, with room; the search follows them
+    // on its own, above the shelf it narrows.
+    expect(order.closest("header")).not.toBeNull();
+    expect(view.parentElement).toBe(order.parentElement);
+    expect(search.closest("header")).toBeNull();
+    expect(order.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const shelf = screen.getByRole("region", { name: "Series and films" });
+    expect(shelf).toContainElement(search);
+  });
+
   it("finds a collection by its name or any of its films', and says when nothing is", async () => {
     engineWith({
       "/franchises": [
@@ -442,6 +460,23 @@ describe("LibraryPage", () => {
     // Rows in a panel, as the list comes, where cards would stand in a grid.
     expect(loading.querySelector(".rounded-20.bg-glass")).not.toBeNull();
     expect(loading.querySelector(".grid")).toBeNull();
+  });
+
+  it("holds the search's line while the shelf loads, so the shelf doesn't jump as it comes", async () => {
+    engineWith({ "/franchises": () => new Promise(() => {}) });
+    renderLibrary();
+
+    const loading = await screen.findByRole("status", { name: "Loading the shelf" });
+
+    // A pill the search's height, on the line the search takes, then the cards' shapes.
+    const search = loading.querySelector(".h-11.rounded-full");
+    const cards = loading.querySelector(".grid");
+    expect(search).not.toBeNull();
+    expect(cards).not.toBeNull();
+    expect(
+      (search as Element).compareDocumentPosition(cards as Element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("lays the series' episodes along the days they air, under the series", async () => {

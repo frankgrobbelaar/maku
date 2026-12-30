@@ -1,6 +1,6 @@
 import { Check, Play, Search } from "lucide-react";
 import { RadioGroup } from "radix-ui";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Breadcrumb, LIBRARY } from "@/components/breadcrumb";
 import { type Asking, ConfirmDelete, Deleted, useDeleting } from "@/components/delete";
@@ -252,6 +252,14 @@ function MatchFile(props: {
   const found = useMatchSearch(file.id, asked, kind);
   const searching = asked.trim().length >= 2;
   const guesses = searching ? (found.data ?? []) : file.guesses;
+  // The guesses' box, which keeps its height and scrolls in its place. What it lists is read
+  // from its top: a new search, what it found, or the guesses again.
+  const box = useRef<HTMLDivElement>(null);
+  const results = found.data;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: back to the top as the list changes.
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = 0;
+  }, [asked, results]);
   const [picked, setPicked] = useState<number | null>(file.guesses[0]?.entryId ?? null);
   // An episode's season and number start as its name (or its folder) gives them; a special's
   // number starts blank. Season 0 holds the specials, which the kind says.
@@ -306,7 +314,9 @@ function MatchFile(props: {
       if (event.target instanceof HTMLInputElement || event.ctrlKey || event.altKey) return;
       const index = ["1", "2", "3"].indexOf(event.key);
       const guess = guesses[index];
-      if (guess) setPicked(guess.entryId);
+      if (!guess) return;
+      setPicked(guess.entryId);
+      if (box.current) box.current.scrollTop = 0; // the first three are at the box's top
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -440,48 +450,54 @@ function MatchFile(props: {
               </span>
             )}
           </div>
-          {guesses.length > 0 ? (
-            <RadioGroup.Root
-              aria-label="Pick the series or film"
-              value={picked === null ? "" : String(picked)}
-              onValueChange={(value) => setPicked(Number(value))}
-              className="flex flex-col gap-2.5"
-            >
-              {guesses.slice(0, searching ? 6 : 3).map((guess, index) => (
-                <GuessOption
-                  key={guess.entryId}
-                  guess={guess}
-                  index={index}
-                  where={guess === chosen ? where : byNumber}
-                  now={now !== null && isNow(guess, now)}
-                />
-              ))}
-            </RadioGroup.Root>
-          ) : (
-            <p className="rounded-16 bg-tint/4 px-4 py-3.5 text-13 text-fg-muted">
-              {searching
-                ? found.isFetching
-                  ? "Searching…"
-                  : "Nothing by that name. Try another spelling, or its original title."
-                : "Maku has no guess for this one. Search for the series or film by name."}
-            </p>
-          )}
-          <label className="flex h-11 items-center gap-2.5 rounded-full border border-field-edge bg-field px-4 text-fg-muted">
-            <Search size={16} aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="None of these? Search for the series or film"
-              aria-label="Search for the right series or film"
-              className="min-w-0 flex-1 bg-transparent text-13 text-fg outline-none placeholder:text-fg-faint"
-            />
-          </label>
-          {found.isError && (
-            <p role="alert" className="text-13 text-broken-fg">
-              {found.error.message}
-            </p>
-          )}
+          {/* One box, as the episodes' under it: the search stays put at its top, and the list
+              keeps one height (three guesses' worth) and scrolls in its place, so what's found
+              never moves the field or the page under it. */}
+          <div className="flex shrink-0 flex-col overflow-hidden rounded-24 border border-edge bg-tint/3">
+            <label className="flex min-h-11.5 cursor-text items-center gap-2.5 border-edge border-b px-4 text-fg-muted">
+              <Search size={15} aria-hidden="true" className="shrink-0" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search for the series or film by name"
+                aria-label="Search for the right series or film"
+                className="h-11 min-w-0 flex-1 bg-transparent text-13 text-fg outline-none placeholder:text-fg-faint"
+              />
+            </label>
+            <div ref={box} className="h-90 shrink-0 overflow-y-auto p-1.5">
+              {guesses.length > 0 ? (
+                <RadioGroup.Root
+                  aria-label="Pick the series or film"
+                  value={picked === null ? "" : String(picked)}
+                  onValueChange={(value) => setPicked(Number(value))}
+                  className="flex flex-col gap-2.5"
+                >
+                  {guesses.slice(0, searching ? 6 : 3).map((guess, index) => (
+                    <GuessOption
+                      key={guess.entryId}
+                      guess={guess}
+                      index={index}
+                      where={guess === chosen ? where : byNumber}
+                      now={now !== null && isNow(guess, now)}
+                    />
+                  ))}
+                </RadioGroup.Root>
+              ) : found.isError && searching ? (
+                <p role="alert" className="rounded-16 bg-tint/4 px-4 py-3.5 text-13 text-broken-fg">
+                  {found.error.message}
+                </p>
+              ) : (
+                <p className="rounded-16 bg-tint/4 px-4 py-3.5 text-13 text-fg-muted">
+                  {searching
+                    ? found.isFetching
+                      ? "Searching…"
+                      : "Nothing by that name. Try another spelling, or its original title."
+                    : "Maku has no guess for this one. Search for it by name."}
+                </p>
+              )}
+            </div>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="font-bold text-13">It is a</span>
