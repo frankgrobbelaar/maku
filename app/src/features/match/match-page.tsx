@@ -36,7 +36,7 @@ import {
   type WaitingFile,
 } from "@/lib/engine";
 import { clockLength, clockTime, codecName, languages, listed, size, split } from "@/lib/format";
-import { kindWord } from "@/lib/kinds";
+import { episodeCount, kindWord } from "@/lib/kinds";
 import { useSettled } from "@/lib/settled";
 import { cn } from "@/lib/utils";
 import {
@@ -736,7 +736,7 @@ function GuessOption(props: {
   const cover = useCover(guess.cover);
   const facts = [
     guess.kind ? kindWord(guess.kind) : null,
-    guess.kind !== "movie" && guess.episodes ? `${guess.episodes} episodes` : null,
+    guess.kind !== "movie" && guess.episodes ? episodeCount(guess.episodes) : null,
     guess.minutes ? `${guess.minutes} min` : null,
   ].filter(Boolean);
   return (

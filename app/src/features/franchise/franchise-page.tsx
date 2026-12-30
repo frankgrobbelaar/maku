@@ -31,7 +31,7 @@ import {
   useTitleAbout,
 } from "@/lib/engine";
 import { useKeptScroll } from "@/lib/kept";
-import { kindCount, kindWord } from "@/lib/kinds";
+import { episodeCount, kindCount, kindWord } from "@/lib/kinds";
 import { matches } from "@/lib/search";
 import { share } from "@/lib/share";
 import { cn } from "@/lib/utils";
@@ -433,7 +433,7 @@ function Header({ franchise }: { franchise: FranchiseSummary }) {
             {share(franchise.present, franchise.aired)}%
           </span>
           <span className="text-12 text-fg-muted">
-            {franchise.present} of {franchise.aired} episodes
+            {franchise.present} of {episodeCount(franchise.aired)}
           </span>
         </div>
       )}

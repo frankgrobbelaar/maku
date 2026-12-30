@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { Poster } from "@/components/poster";
 import { StatusShape } from "@/components/status";
 import type { FranchiseSummary, TitleKind, TitleSummary } from "@/lib/engine";
-import { files, kindCount, kindWord } from "@/lib/kinds";
+import { episodeCount, files, kindCount, kindWord } from "@/lib/kinds";
 import { share } from "@/lib/share";
 
 /** How much of something is there: a title, or a collection's titles together. */
@@ -98,7 +98,7 @@ function titleFacts(title: TitleSummary): string {
   const parts = [kindWord(title.kind)];
   if (title.year) parts.push(String(title.year));
   if (!title.film) {
-    parts.push(title.aired > 0 ? `${title.aired} episodes` : files(title.files));
+    parts.push(title.aired > 0 ? episodeCount(title.aired) : files(title.files));
   }
   return parts.join(" · ");
 }
@@ -121,7 +121,7 @@ function franchiseFacts(franchise: FranchiseSummary): string {
     .filter((kind) => franchise.kinds[kind] > 0)
     .map((kind) => kindCount(kind, franchise.kinds[kind]));
   if (one && series.length === 1) {
-    return [kindWord("series"), `${one.aired} episodes`, ...others].join(" · ");
+    return [kindWord("series"), episodeCount(one.aired), ...others].join(" · ");
   }
   const all = series.length > 0 ? [kindCount("series", series.length), ...others] : others;
   return ["Collection", ...all].join(" · ");

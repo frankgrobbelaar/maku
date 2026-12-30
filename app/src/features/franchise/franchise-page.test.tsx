@@ -147,6 +147,16 @@ afterEach(() => {
 describe("ShelfCard", () => {
   it.each<[string, FranchiseSummary, string]>([
     ["a series on its own", franchiseOf([HARBOUR_LINE]), "TV series · 2019 · 24 episodes"],
+    [
+      "a series with one episode out",
+      franchiseOf([{ ...HARBOUR_LINE, aired: 1, present: 1, missing: 0 }]),
+      "TV series · 2019 · 1 episode",
+    ],
+    [
+      "an older record's series with one episode out and its film",
+      franchiseOf([{ ...HARBOUR_LINE, aired: 1, present: 1, missing: 0 }, STARFALL]),
+      "TV series · 1 episode · 1 movie",
+    ],
     ["a film on its own", franchiseOf([STARFALL]), "Movie · 2014"],
     ["the films of a collection", COLLECTION, "Collection · 3 movies"],
     ["a special on its own", franchiseOf([HOLIDAY]), "Special · 2019"],

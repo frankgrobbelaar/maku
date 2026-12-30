@@ -163,6 +163,19 @@ describe("MatchPage", () => {
     shell.invoke.mockReset();
   });
 
+  it("says what each guess is, one episode as one", async () => {
+    const oneOff: Guess = { ...HARBOUR, entryId: 2, title: "The Lantern Keeper", episodes: 1 };
+    fakeEngine({ "/review": [{ ...waiting(3, 3), guesses: [ORCHARD, oneOff] }] });
+    renderMatch();
+
+    const orchard = await screen.findByRole("radio", { name: /Glass Orchard \(1998\)/ });
+
+    expect(orchard).toHaveTextContent("TV series · 26 episodes · 24 min");
+    expect(screen.getByRole("radio", { name: /The Lantern Keeper/ })).toHaveTextContent(
+      "TV series · 1 episode · 24 min",
+    );
+  });
+
   it("shows the file, what reading it showed, and Maku's best guesses", async () => {
     fakeEngine({ "/review": QUEUE });
     renderMatch();

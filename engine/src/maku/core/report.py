@@ -61,7 +61,7 @@ def gap_analysis_markdown(analysis: GapAnalysis) -> str:
         f"_Updated {_date(analysis.updated)} · library {analysis.library}_",
         "",
         "## Summary",
-        f"- Present: **{present} of {len(analysis.episodes)}** episodes"
+        f"- Present: **{present} of {len(analysis.episodes)}** {_episodes(len(analysis.episodes))}"
         f" ({share(present, len(analysis.episodes))}%)",
         f"- Missing: **{len(by_status[Status.MISSING])}**"
         f" · Broken: **{len(by_status[Status.BROKEN])}**"
@@ -78,7 +78,7 @@ def gap_analysis_markdown(analysis: GapAnalysis) -> str:
         ]
     if waiting := by_status[Status.TO_CONVERT]:
         what = f" · {analysis.conversion}" if analysis.conversion else ""
-        lines += ["", "## To convert", f"- {len(waiting)} episodes{what}"]
+        lines += ["", "## To convert", f"- {len(waiting)} {_episodes(len(waiting))}{what}"]
         if analysis.to_convert.gpu_seconds:
             gpu = describe_gpu_time(analysis.to_convert.gpu_seconds)
             lines.append(f"- About {gpu} and {describe_size(analysis.to_convert.output_bytes)}")
@@ -86,6 +86,11 @@ def gap_analysis_markdown(analysis: GapAnalysis) -> str:
         lines += ["", "## Specials not in the library"]
         lines += [_special(special) for special in analysis.specials]
     return "\n".join(lines) + "\n"
+
+
+def _episodes(count: int) -> str:
+    """The word after a count of episodes: "1 episode", "26 episodes"."""
+    return "episode" if count == 1 else "episodes"
 
 
 def share(present: int, total: int) -> int:

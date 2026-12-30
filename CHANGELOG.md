@@ -24,6 +24,8 @@ shows these notes when it offers the update.
   special, and "Movie" calls it a movie again. After this update the next scan looks your films
   up again to tell which are specials; one already moved under `Movies\` stays a movie until you
   say otherwise ("Change match…" in its menu, then "Special or extra").
+- One episode is "1 episode": a title's card and page, a guess on "Which title is this?" and the
+  gap analysis said "1 episodes".
 
 ## 1.9.0 - 2026-12-30
 

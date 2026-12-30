@@ -46,7 +46,7 @@ import {
 import { openFolder, showInFolder, useExplorer } from "@/lib/explorer";
 import { clockLength, codecName, isEnglish, languageName, listed, size, split } from "@/lib/format";
 import { keepListTop, keepPick, keptListTop, keptPick, useKeptScroll } from "@/lib/kept";
-import { files, kindWord } from "@/lib/kinds";
+import { episodeCount, files, kindWord } from "@/lib/kinds";
 import { matches } from "@/lib/search";
 import { share } from "@/lib/share";
 import { cn } from "@/lib/utils";
@@ -290,7 +290,7 @@ function Header({ title, onAsk }: { title: TitleDetail; onAsk: (asking: Asking) 
   const facts = [
     title.year ? String(title.year) : null,
     seasons > 0 ? `${seasons} ${seasons === 1 ? "season" : "seasons"}` : null,
-    title.aired > 0 ? `${title.aired} episodes` : null,
+    title.aired > 0 ? episodeCount(title.aired) : null,
     title.film || title.aired === 0 ? files(title.files) : null,
     title.franchise ? `part of ${title.franchise.name}` : null,
   ].filter(Boolean);
@@ -383,7 +383,7 @@ function Header({ title, onAsk }: { title: TitleDetail; onAsk: (asking: Asking) 
             {share(title.present, title.aired)}%
           </span>
           <span className="text-12 text-fg-muted">
-            {title.present} of {title.aired} episodes
+            {title.present} of {episodeCount(title.aired)}
           </span>
         </div>
       )}

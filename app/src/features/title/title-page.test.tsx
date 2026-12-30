@@ -321,6 +321,19 @@ describe("TitlePage", () => {
     expect(await screen.findByRole("status", { name: "Loading the title" })).toBeInTheDocument();
   });
 
+  it("says one episode as one", async () => {
+    renderTitle({
+      ...HARBOUR,
+      seasons: HARBOUR.seasons.slice(0, 1),
+      aired: 1,
+      present: 1,
+      missing: 0,
+    });
+
+    expect(await screen.findByText("1989 · 1 season · 1 episode")).toBeInTheDocument();
+    expect(screen.getByText("1 of 1 episode")).toBeInTheDocument();
+  });
+
   it("says what the title is and how much of it is there", async () => {
     renderTitle(HARBOUR);
 

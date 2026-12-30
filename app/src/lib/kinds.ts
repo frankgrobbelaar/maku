@@ -26,6 +26,11 @@ export function kindCount(kind: TitleKind, count: number): string {
   return `${count.toLocaleString("en-GB")} ${count === 1 ? WORDS[kind].one : WORDS[kind].many}`;
 }
 
+/** "1 episode", "291 episodes". */
+export function episodeCount(count: number): string {
+  return `${count} ${count === 1 ? "episode" : "episodes"}`;
+}
+
 /** "1 file", "287 files". */
 export function files(count: number): string {
   return `${count.toLocaleString("en-GB")} ${count === 1 ? "file" : "files"}`;
