@@ -272,8 +272,12 @@ Everything decided so far. Don't ask again; change only with the owner.
   the Library, the owner's "That looks really good, go for it", 2026-11-13),
   [Maku and Kura links](https://claude.ai/artifact/ArD2gKr2YGPUxMt827BNsA) ("That looks good")
   and [AI and tools in Settings](https://claude.ai/artifact/Tr6m7Cir1J6Nk9aTfiuNrj) ("the
-  settings look good, build them"), both 2026-12-09. Kura's canvases are the source for every
-  other screen's layout.
+  settings look good, build them"), both 2026-12-09, and
+  [Maku Workflows](https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx) ("Which title is this?" as
+  built, in Velvet: boards 3.3 to 3.6, numbered as Kura's and following them one for one, made
+  2026-12-30 at the owner's "Update makus canvases from here"; snapshots in
+  [docs/design/](docs/design/workflows.html)). Kura's canvases are the source for every other
+  screen's layout.
 
 **Architecture**
 - As Kura: Tauri 2 shell, React + Tailwind + shadcn/ui UI, Python engine sidecar built with

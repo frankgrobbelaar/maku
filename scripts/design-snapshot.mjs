@@ -1,10 +1,12 @@
-// Turns the Maku Design canvas's boards (.dc.html) into plain HTML pages in docs/design/, so every
+// Turns the design canvases' boards (.dc.html) into plain HTML pages in docs/design/, so every
 // board opens in a browser without the canvas.
 //
-//   node scripts/design-snapshot.mjs --design <folder>
+//   node scripts/design-snapshot.mjs --design <folder> --workflows <folder>
 //
-// The canvas as Claude's Artifact tool saves it: a folder holding project/canvas.json. Its Main
-// board becomes index.html, every other board a page of its own. See docs/design.md.
+// Either canvas, as Claude's Artifact tool saves it (a folder holding project/canvas.json); only
+// the pages of the ones given are written again. The Maku Design canvas's Main board becomes
+// index.html and every other board a page of its own; the Maku Workflows canvas's becomes
+// workflows.html, its screens pages in screens/. See docs/design.md.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,13 +14,14 @@ import vm from "node:vm";
 
 const CANVASES = {
   design: "https://claude.ai/artifact/1pVuwSLdjXnp4gPJygp8B8",
+  workflows: "https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx",
 };
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "docs", "design");
 const today = new Date().toISOString().slice(0, 10);
 
 const folders = foldersIn(process.argv.slice(2));
 if (!folders) {
-  console.error("Usage: node scripts/design-snapshot.mjs --design <folder>");
+  console.error("Usage: node scripts/design-snapshot.mjs --design <folder> --workflows <folder>");
   process.exit(1);
 }
 let written = 0;
@@ -37,9 +40,28 @@ if (folders.design) {
   }
 }
 
+// The workflows canvas: Main becomes workflows.html, every other board a page in screens/.
+if (folders.workflows) {
+  const workflows = readCanvas(folders.workflows);
+  mkdirSync(join(out, "screens"), { recursive: true });
+  for (const file of workflows.order) {
+    const name = file.replace(".dc.html", "");
+    const isOverview = name === "Main";
+    const page = toPage(workflows, file, {
+      canvas: CANVASES.workflows,
+      link: (target) => {
+        if (isOverview) return `screens/${target}.html`;
+        return target === "Main" ? "../workflows.html" : `${target}.html`;
+      },
+    });
+    writeFileSync(join(out, isOverview ? "workflows.html" : `screens/${name}.html`), page);
+    written += 1;
+  }
+}
+
 console.log(`Wrote ${written} pages to ${out}`);
 
-/** The canvases' folders by name (`--light <folder>`), or nothing when the arguments don't read. */
+/** The canvases' folders by name (`--design <folder>`), or nothing when the arguments don't read. */
 function foldersIn(args) {
   const found = {};
   for (let index = 0; index < args.length; index += 2) {

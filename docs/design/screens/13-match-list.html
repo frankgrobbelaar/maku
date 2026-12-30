@@ -1,0 +1,210 @@
+<!doctype html>
+<!-- Maku design snapshot of "3.3 Pick it from the show's own list" (https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx), taken 2026-12-30.
+     Change the canvas, then re-run scripts/design-snapshot.mjs; don't edit this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3.3 Pick it from the show's own list · Maku design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#ff97a8}a:hover{color:#ffc0cb}
+a.crumb{color:#a9a1a3}a.crumb:hover{color:#f7eef0}
+@keyframes kfade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.press{transition:transform .12s ease-out,filter .15s ease-out,background-color .2s ease-out}
+.press:hover{filter:brightness(1.12)}
+.press:active{transform:scale(.97)}
+.press:focus-visible{outline:2px solid #ff97a8;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #120b0e; color: #f7eef0; font-family: 'Manrope', system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+
+<div style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding-left: 20px">
+<div style="flex: 1 1 160px; min-width: 0; display: flex; align-items: center; gap: 10px">
+<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="7" fill="#c8374f"></rect><rect x="5.8" y="5.4" width="12.4" height="2.2" rx="1.1" fill="#ffffff"></rect><path d="M5.8 7.2H11.8C10.2 7.6 8.6 9.6 8 12.6C8 14.8 8.4 16.8 9 18.6H6.8A1 1 0 0 1 5.8 17.6Z" fill="#ffffff"></path><path d="M18.2 7.2H12.2C13.8 7.6 15.4 9.6 16 12.6C16 14.8 15.6 16.8 15 18.6H17.2A1 1 0 0 0 18.2 17.6Z" fill="#ffffff"></path></svg>
+<span style="font-size: 14px; font-weight: 800">Maku</span>
+</div>
+<label style="flex: 0 1 460px; min-width: 0; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px; box-sizing: border-box; border-radius: 19px; background: rgba(247,238,240,0.06); border: 1px solid rgba(247,238,240,0.08); color: #a9a1a3">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><line x1="16" y1="16" x2="20.5" y2="20.5"></line></svg>
+<input type="search" placeholder="Search titles, episodes or files" aria-label="Search titles, episodes or files" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; color: #f7eef0" />
+</label>
+<div style="flex: 1 1 160px; display: flex; justify-content: flex-end">
+<button type="button" aria-label="Minimize" class="press" style="width: 46px; height: 52px; border: 0; background: transparent; color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line></svg></button>
+<button type="button" aria-label="Maximize" class="press" style="width: 46px; height: 52px; border: 0; background: transparent; color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg></button>
+<button type="button" aria-label="Close" class="press" style="width: 46px; height: 52px; border: 0; background: transparent; color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button>
+</div>
+</div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<nav aria-label="Main" style="flex: 1 1 96px; display: flex; flex-direction: column; padding: 8px 10px 20px; box-sizing: border-box">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path></svg>Home</span>
+<a href="14-change-match-menu.html" class="press" style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="18" rx="1"></rect><line x1="7" y1="3" x2="7" y2="21"></line><path d="m13.2 5.2 2.9-.8a1 1 0 0 1 1.2.7l3.6 13.5a1 1 0 0 1-.7 1.2l-2.9.8a1 1 0 0 1-1.2-.7L12.500 6.400a1 1 0 0 1 .7-1.200Z"></path></svg>Library</a>
+<a href="13-match-list.html" aria-current="page" class="press" style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; background: rgba(200,55,79,0.12); color: #ff97a8; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="6" x2="21" y2="6"></line><line x1="10" y1="12" x2="21" y2="12"></line><line x1="10" y1="18" x2="21" y2="18"></line><polyline points="3 6 4.5 7.5 7 5"></polyline><polyline points="3 12 4.5 13.5 7 11"></polyline><polyline points="3 18 4.5 19.5 7 17"></polyline></svg>Tidy up<span style="position: absolute; top: 6px; right: 10px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #c8374f; color: #ffffff; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">4</span></a>
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 7.5 12 12 3 7.5"></polygon><polyline points="3 12 12 16.5 21 12"></polyline><polyline points="3 16.5 12 21 21 16.5"></polyline></svg>Convert</span>
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>History</span>
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="7" y2="7"></line><line x1="11" y1="7" x2="20" y2="7"></line><circle cx="9" cy="7" r="2"></circle><line x1="4" y1="17" x2="13" y2="17"></line><line x1="17" y1="17" x2="20" y2="17"></line><circle cx="15" cy="17" r="2"></circle></svg>Settings</span>
+</div>
+</nav>
+
+<main id="main" style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 22px; padding: 6px 32px 56px 14px; box-sizing: border-box">
+<nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #a9a1a3"><span>Tidy up</span><span aria-hidden="true">›</span><span aria-current="page" style="color: #f7eef0; font-weight: 700">Need a match</span></nav>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; animation: kfade .5s cubic-bezier(.2,.8,.2,1) both">
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+<h1 style="margin: 0; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">Which title is this?</h1>
+<div style="display: flex; align-items: center; gap: 12px; font-size: 14px; color: #a9a1a3"><span>File 1 of 4</span><span aria-hidden="true" style="width: 140px; height: 6px; border-radius: 3px; background: #2d2629; overflow: hidden"><span style="display: block; width: 25%; height: 100%; border-radius: 3px; background: #c8374f"></span></span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" class="press" style="min-height: 36px; padding: 0 16px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px">Skip for now</button>
+<button type="button" class="press" style="min-height: 36px; padding: 0 16px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px">Not a series or film: set it aside</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-labelledby="file-title" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 22px; border-radius: 24px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: 60ms">
+<div style="display: flex; align-items: flex-start; gap: 12px"><div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><h2 id="file-title" style="margin: 0; font-family: 'Geist Mono', monospace; font-size: 15px; font-weight: 500; overflow-wrap: anywhere">disc2_title04.mkv</h2>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; overflow-wrap: anywhere">D:\Videos\Glass Orchard\Extras</span></div>
+<button type="button" aria-label="More for disc2_title04.mkv" class="press" style="width: 32px; height: 32px; margin: -4px -6px 0 0; border: 0; border-radius: 16px; background: transparent; color: #a9a1a3; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="12" cy="19" r="1.7"></circle></svg></button></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><div style="display: flex; flex-direction: column; gap: 4px"><div aria-hidden="true" style="position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #d6a24e"><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: #a8752c"></span><span style="position: absolute; right: 18%; top: 18%; width: 22%; aspect-ratio: 1 / 1; border-radius: 50%; background: #fbe9c0"></span><span style="position: absolute; left: 30%; bottom: 30%; width: 6%; height: 26%; border-radius: 3px; background: #6e1a2b"></span></div><span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: #a9a1a3">7:15</span></div><div style="display: flex; flex-direction: column; gap: 4px"><div aria-hidden="true" style="position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #1f1016"><span style="position: absolute; left: 20%; top: 22%; width: 3px; height: 3px; border-radius: 2px; background: #ffffff"></span><span style="position: absolute; left: 62%; top: 14%; width: 3px; height: 3px; border-radius: 2px; background: #ffffff"></span><span style="position: absolute; left: 78%; top: 40%; width: 2px; height: 2px; border-radius: 1px; background: #ffffff"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: #2c1420"></span></div><span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: #a9a1a3">24:10</span></div><div style="display: flex; flex-direction: column; gap: 4px"><div aria-hidden="true" style="position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #5a2a36"><span style="position: absolute; left: 10%; bottom: 0; width: 26%; height: 54%; background: #3b1a24"></span><span style="position: absolute; left: 42%; bottom: 0; width: 20%; height: 70%; background: #2c121b"></span><span style="position: absolute; right: 8%; bottom: 0; width: 24%; height: 44%; background: #3b1a24"></span></div><span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: #a9a1a3">38:40</span></div></div>
+<button type="button" class="press" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20"></polygon></svg>Play it</button>
+<div style="display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; font-size: 13px"><span style="color: #a9a1a3">Length</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px">48:20</span><span style="color: #a9a1a3">Picture</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px">480p · H.264</span><span style="color: #a9a1a3">Audio</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px">English</span><span style="color: #a9a1a3">Subtitles</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px">English</span><span style="color: #a9a1a3">Size</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px">471 MB</span></div>
+</section>
+
+<section aria-labelledby="guess-title" style="flex: 1.3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 24px; background: #1b1417; border: 1px solid rgba(200,55,79,0.35); animation: kfade .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: 120ms">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><h2 id="guess-title" style="margin: 0; font-size: 17px; font-weight: 800">Best guesses</h2><span style="font-size: 12px; color: #a9a1a3">Press 1 or 2</span></div>
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 10px">
+<legend style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Pick the series or film</legend>
+
+<button type="button" role="radio" aria-checked="true" class="press" style="text-align: left; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 18px; background: rgba(200,55,79,0.1); border: 2px solid #c8374f; color: #f7eef0; font: inherit; cursor: pointer">
+<span style="flex: 0 0 22px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3">1</span>
+<span aria-hidden="true" style="position: relative; flex: 0 0 44px; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #3b0d1b"><span style="position: absolute; right: -22%; top: -12%; width: 70%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: rgba(18,11,14,0.35)"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-weight: 800; overflow-wrap: anywhere">Glass Orchard (1998)</span></span>
+<span style="font-size: 12px; color: #a9a1a3">S00E02 and S00E03 · TV series · 26 episodes · 24 min</span>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 12px"><span aria-hidden="true" style="width: 120px; height: 5px; border-radius: 3px; background: #2d2629; overflow: hidden"><span style="display: block; width: 58%; height: 100%; border-radius: 3px; background: #c8374f"></span></span><span style="font-family: 'Geist Mono', monospace">58%</span></span>
+<span style="font-size: 12px; color: #a9a1a3">It's in this series' folder</span>
+</span>
+</button>
+
+<button type="button" role="radio" aria-checked="false" class="press" style="text-align: left; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 18px; background: rgba(247,238,240,0.045); border: 2px solid rgba(247,238,240,0.08); color: #f7eef0; font: inherit; cursor: pointer">
+<span style="flex: 0 0 22px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3">2</span>
+<span aria-hidden="true" style="position: relative; flex: 0 0 44px; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #4a1a2c"><span style="position: absolute; right: -22%; top: -12%; width: 70%; aspect-ratio: 1 / 1; border-radius: 50%; background: #f5d491"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: rgba(18,11,14,0.35)"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-weight: 800; overflow-wrap: anywhere">The Harbour Line (1998)</span></span>
+<span style="font-size: 12px; color: #a9a1a3">TV series · 26 episodes · 24 min</span>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 12px"><span aria-hidden="true" style="width: 120px; height: 5px; border-radius: 3px; background: #2d2629; overflow: hidden"><span style="display: block; width: 16%; height: 100%; border-radius: 3px; background: #c8374f"></span></span><span style="font-family: 'Geist Mono', monospace">16%</span></span>
+<span style="font-size: 12px; color: #a9a1a3">Title 31% alike</span>
+</span>
+</button>
+
+</fieldset>
+<label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; box-sizing: border-box; border-radius: 22px; background: rgba(247,238,240,0.05); border: 1px solid rgba(247,238,240,0.12); color: #a9a1a3"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><line x1="16" y1="16" x2="20.5" y2="20.5"></line></svg><input type="search" placeholder="None of these? Search for the series or film" aria-label="Search for the right series or film" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; color: #f7eef0" /></label>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px"><span style="font-size: 13px; font-weight: 700">It is a</span>
+<div role="group" aria-label="Kind of file" style="display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 22px; background: rgba(247,238,240,0.05)"><button type="button" aria-pressed="false" class="press" style="min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: transparent; color: #d7ced0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Episode</button><button type="button" aria-pressed="false" class="press" style="min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: transparent; color: #d7ced0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Movie</button><button type="button" aria-pressed="true" class="press" style="min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: #c8374f; color: #ffffff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer">Special or extra</button></div></div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px">
+<span id="which" style="font-size: 13px; font-weight: 700">Which special</span>
+<span style="font-size: 12px; color: #a9a1a3">Tick more than one if the file holds several</span>
+</div>
+<div style="display: flex; flex-direction: column; border-radius: 18px; background: rgba(247,238,240,0.03); border: 1px solid rgba(247,238,240,0.08); overflow: hidden">
+<label style="display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; box-sizing: border-box; border-bottom: 1px solid rgba(247,238,240,0.08); color: #a9a1a3">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><line x1="16" y1="16" x2="20.5" y2="20.5"></line></svg>
+<input type="search" value="" placeholder="Find it by name or number" aria-label="Find it by name or number" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; color: #f7eef0" />
+</label>
+<div role="group" aria-labelledby="which" style="display: flex; flex-direction: column">
+<div style="display: flex; flex-direction: column; max-height: 264px; overflow-y: auto">
+
+<button type="button" role="checkbox" aria-checked="true" style="flex-shrink: 0; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 1px solid rgba(247,238,240,0.06); background: rgba(200,55,79,0.1); color: #f7eef0; font: inherit; cursor: pointer">
+<span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 0; background: #c8374f; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" style="opacity: 1"><polyline points="5 12.5 10 17 19 7.5"></polyline></svg></span>
+<span style="flex: 0 0 56px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3">S00E02</span>
+<span style="flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere">The Keeper's Summer</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">24 min</span>
+<span style="flex: 0 0 116px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #f7eef0"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid #90888a; background: transparent; opacity: 1; flex-shrink: 0"></span>Missing</span>
+</button>
+
+<button type="button" role="checkbox" aria-checked="true" style="flex-shrink: 0; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 1px solid rgba(247,238,240,0.06); background: rgba(200,55,79,0.1); color: #f7eef0; font: inherit; cursor: pointer">
+<span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 0; background: #c8374f; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" style="opacity: 1"><polyline points="5 12.5 10 17 19 7.5"></polyline></svg></span>
+<span style="flex: 0 0 56px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3">S00E03</span>
+<span style="flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere">Before the Frost</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">24 min</span>
+<span style="flex: 0 0 116px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #f7eef0"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid #90888a; background: transparent; opacity: 1; flex-shrink: 0"></span>Missing</span>
+</button>
+
+<button type="button" role="checkbox" aria-checked="false" style="flex-shrink: 0; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 1px solid rgba(247,238,240,0.06); background: transparent; color: #f7eef0; font: inherit; cursor: pointer">
+<span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid #60585b; background: transparent; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0"><polyline points="5 12.5 10 17 19 7.5"></polyline></svg></span>
+<span style="flex: 0 0 56px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3">S00E04</span>
+<span style="flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere">A Year Under Glass</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">48 min</span>
+<span style="flex: 0 0 116px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #f7eef0"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid #90888a; background: transparent; opacity: 1; flex-shrink: 0"></span>Missing</span>
+</button>
+
+<button type="button" role="checkbox" aria-checked="false" style="flex-shrink: 0; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 1px solid rgba(247,238,240,0.06); background: transparent; color: #f7eef0; font: inherit; cursor: pointer">
+<span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid #60585b; background: transparent; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0"><polyline points="5 12.5 10 17 19 7.5"></polyline></svg></span>
+<span style="flex: 0 0 56px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3">S00E06</span>
+<span style="flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere">Seed Catalogue</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">12 min</span>
+<span style="flex: 0 0 116px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #f7eef0"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid #90888a; background: transparent; opacity: 1; flex-shrink: 0"></span>Missing</span>
+</button>
+
+<button type="button" role="checkbox" aria-checked="false" style="flex-shrink: 0; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 1px solid rgba(247,238,240,0.06); background: transparent; color: #f7eef0; font: inherit; cursor: pointer">
+<span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid #60585b; background: transparent; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0"><polyline points="5 12.5 10 17 19 7.5"></polyline></svg></span>
+<span style="flex: 0 0 56px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3">S00E01</span>
+<span style="flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere">Cutting Day</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">24 min</span>
+<span style="flex: 0 0 116px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #a9a1a3"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 0; background: #d6a84f; opacity: 1; flex-shrink: 0"></span>In your library</span>
+</button>
+
+<button type="button" role="checkbox" aria-checked="false" style="flex-shrink: 0; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 1px solid rgba(247,238,240,0.06); background: transparent; color: #f7eef0; font: inherit; cursor: pointer">
+<span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid #60585b; background: transparent; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0"><polyline points="5 12.5 10 17 19 7.5"></polyline></svg></span>
+<span style="flex: 0 0 56px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3">S00E05</span>
+<span style="flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere">The Orchard at Night</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">24 min</span>
+<span style="flex: 0 0 116px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #a9a1a3"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 0; background: #d6a84f; opacity: 1; flex-shrink: 0"></span>In your library</span>
+</button>
+
+
+</div>
+
+<button type="button" role="checkbox" aria-checked="false" style="text-align: left; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border: 0; border-top: 1px solid rgba(247,238,240,0.08); background: transparent; color: #f7eef0; font: inherit; cursor: pointer">
+<span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid #60585b; background: transparent; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0"><polyline points="5 12.5 10 17 19 7.5"></polyline></svg></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 700">None of these</span><span style="font-size: 12px; color: #a9a1a3">It's an extra the list doesn't name</span></span>
+</button>
+
+</div>
+</div>
+
+</div>
+
+
+
+
+
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<span style="flex: 1 1 240px; font-size: 12px; color: #847c7f">Your choice is remembered, so a rescan never undoes it.</span>
+<button type="button" aria-disabled="false" class="press" style="margin-left: auto; min-height: 44px; padding: 0 22px; border: 0; border-radius: 22px; background: #c8374f; color: #ffffff; font: inherit; font-weight: 800; cursor: pointer; opacity: 1">Confirm S00E02 and S00E03 of Glass Orchard</button>
+</div>
+</section>
+
+</div>
+
+<section aria-labelledby="next-title" style="display: flex; flex-direction: column; gap: 10px; padding: 20px 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: 180ms">
+<h2 id="next-title" style="margin: 0; font-size: 15px; font-weight: 800">Up next</h2>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid rgba(247,238,240,0.06)"><span style="font-family: 'Geist Mono', monospace; font-size: 12px; flex: 1 1 260px; overflow-wrap: anywhere">disc2_title05.mkv</span><span style="font-size: 12px; color: #a9a1a3">D:\Videos\Glass Orchard\Extras · 24 min</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid rgba(247,238,240,0.06)"><span style="font-family: 'Geist Mono', monospace; font-size: 12px; flex: 1 1 260px; overflow-wrap: anywhere">disc2_title06.mkv</span><span style="font-size: 12px; color: #a9a1a3">D:\Videos\Glass Orchard\Extras · 24 min</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 44px"><span style="font-family: 'Geist Mono', monospace; font-size: 12px; flex: 1 1 260px; overflow-wrap: anywhere">disc3_title01.mkv</span><span style="font-size: 12px; color: #a9a1a3">D:\Videos\Glass Orchard\Extras · 1 h 12 min</span></div>
+</div>
+</section>
+
+</main>
+</div>
+</div>
+</body>
+</html>

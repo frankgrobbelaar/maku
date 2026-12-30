@@ -3,8 +3,10 @@
 How Maku looks and behaves. Maku keeps its sibling Kura's shapes, type and motion (Kura calls its
 look Cinema) in colours of its own: **four schemes**, each in light and dark, picked in Settings ›
 General. The [Maku Design canvas](https://claude.ai/artifact/1pVuwSLdjXnp4gPJygp8B8) holds the
-owner's picks on two boards, Names and Colour schemes (every scheme in dark and light); snapshots
-you can open locally are in [design/](design/index.html). Every screen's layout comes from Kura's
+owner's picks on two boards, Names and Colour schemes (every scheme in dark and light), and the
+[Maku Workflows canvas](https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx) draws "Which title is
+this?" as Maku has it, in Velvet's dark: boards 3.3 to 3.6, numbered as Kura's. Snapshots you can
+open locally are in [design/](design/index.html). Every other screen's layout comes from Kura's
 boards, in the [Kura Workflows canvas](https://claude.ai/artifact/XgGkfpW6doBUPcnrPqrbxb) and
 those after it (Kura's [docs/design/](https://github.com/frankgrobbelaar/kura/tree/main/docs/design)
 has them as pages). Build to those, in Maku's words and colours, and never change the look
@@ -145,7 +147,10 @@ lists (before → after), toasts with Undo, and dialogs.
   percentage, and "18 min left". Pause is always there.
 - **Review before apply**: the proposed change as old name → new name in Geist Mono, grouped, with
   counts; "Apply 30 changes" as the one primary button; Undo afterwards in a toast and in History.
-- **One video's match, changed from its menu** (Kura's boards 3.4 to 3.6): "Change match…"
+- **One video's match, changed from its menu** (boards 3.4 to 3.6:
+  [the menu](design/screens/14-change-match-menu.html),
+  [the one video](design/screens/15-change-match-one.html) and
+  [back on its page](design/screens/16-change-match-done.html)): "Change match…"
   sits in a video's menu after "Copy path", before "Delete…" where there is one. It opens
   "Which title is this?" for that video alone: the breadcrumb leads back where it was asked
   (its title, or Tidy up), "1 video of …" stands under the heading with Cancel beside it, and
@@ -153,7 +158,8 @@ lists (before → after), toasts with Undo, and dialogs.
   Under the guesses a line says what confirming does ("It stays where it is." or "Only this
   video moves."). Back on the page it came from, a note says where the video went, with "Open
   it".
-- **A file's episode, picked from its show's own list** (Kura's board 3.3): on "Which title is
+- **A file's episode, picked from its show's own list**
+  ([board 3.3](design/screens/13-match-list.html)): on "Which title is
   this?", under "It is a", the series picked lists its episodes or its specials in a box that
   keeps to a height, a search of its own at its top: the missing ones first, then what the
   library holds, then what hasn't aired. A row is a tick, its code in Geist Mono, its name, its
@@ -180,15 +186,23 @@ lists (before → after), toasts with Undo, and dialogs.
 
 ## The design pages
 
-[design/](design/index.html) holds the Maku Design canvas as plain pages, written by
-`scripts/design-snapshot.mjs`: [index.html](design/index.html) is the Names board and
-[schemes.html](design/schemes.html) the Colour schemes board, every scheme in dark and light. The
-canvas is the source of truth (it's the owner's, and private; the pages are the shared copy). The
-pages are generated; don't edit them. When the canvas changes, ask Claude to read it (its
-`project/` files) into a folder, then:
+[design/](design/index.html) holds two of Maku's canvases as plain pages, written by
+`scripts/design-snapshot.mjs`. From the Maku Design canvas, [index.html](design/index.html) is
+the Names board and [schemes.html](design/schemes.html) the Colour schemes board, every scheme in
+dark and light. From the Maku Workflows canvas, [workflows.html](design/workflows.html) is its
+overview and [screens/](design/screens/) its boards, in Velvet's dark with made-up titles: "Which
+title is this?" with the show's own list
+([3.3](design/screens/13-match-list.html)), "Change match…" in a video's menu
+([3.4](design/screens/14-change-match-menu.html)), the match screen for that one video
+([3.5](design/screens/15-change-match-one.html)) and its page afterwards
+([3.6](design/screens/16-change-match-done.html)). The numbers are Kura's, whose boards these
+follow one for one. The canvases are the source of truth (they're the owner's, and private; the
+pages are the shared copy). The pages are generated; don't edit them. When a canvas changes, ask
+Claude to read it (its `project/` files) into a folder, then give the script the ones that
+changed:
 
 ```powershell
-node scripts/design-snapshot.mjs --design <folder>
+node scripts/design-snapshot.mjs --design <folder> --workflows <folder>
 ```
 
 The README's pictures are in [readme/](readme/): `download.svg`, the README's download button

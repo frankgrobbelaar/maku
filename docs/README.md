@@ -11,7 +11,7 @@ Coding agents start at [AGENTS.md](../AGENTS.md); each area (`engine/`, `app/`, 
 | [conventions.md](conventions.md) | How we write code: Python, TypeScript, Rust, tests, commits |
 | [design.md](design.md) | UI and UX rules, the four colour schemes and their tokens, patterns |
 | [releasing.md](releasing.md) | Versions, the installer, updates, third-party notices, the signing key |
-| [design/](design/) | The Maku Design canvas as pages you can open: the names, and the four colour schemes in dark and light |
+| [design/](design/) | Maku's canvases as pages you can open: the names, the four colour schemes in dark and light, and "Which title is this?" with its list and a video's match changed from its menu |
 | [readme/](readme/) | The README's pictures: its download button, and Maku's own screens with made-up titles |
 
 ## The stack

@@ -9,7 +9,9 @@ and [../CLAUDE.md](../CLAUDE.md).
 - Every screen follows its board in Kura's canvases (Kura's
   [docs/design/](https://github.com/frankgrobbelaar/kura/tree/main/docs/design) has them as
   pages): layout, spacing, states. The words are Maku's (series and films, "Which title is this?",
-  collections), and the colours are Maku's tokens, never a board's own values.
+  collections), and the colours are Maku's tokens, never a board's own values. "Which title is
+  this?" has Maku's own boards as well, 3.3 to 3.6 of the Maku Workflows canvas
+  ([docs/design/workflows.html](../docs/design/workflows.html)).
 - Use only Maku's tokens (`src/styles/tokens.css`). Every colour token reads the scheme the owner
   chose (`--scheme-*`, picked by `data-scheme` on `<html>`), so a screen built from them is right
   in all four. Tailwind's own palette and scales are switched off on purpose; if a value isn't a

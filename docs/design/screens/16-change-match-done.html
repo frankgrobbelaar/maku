@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- Maku design snapshot of "3.6 Back on its page, the video moved" (https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx), taken 2026-12-30.
+     Change the canvas, then re-run scripts/design-snapshot.mjs; don't edit this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3.6 Back on its page, the video moved · Maku design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#ff97a8}a:hover{color:#ffc0cb}
+a.crumb{color:#a9a1a3}a.crumb:hover{color:#f7eef0}
+@keyframes kfade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.press{transition:transform .12s ease-out,filter .15s ease-out,background-color .2s ease-out}
+.press:hover{filter:brightness(1.12)}
+.press:active{transform:scale(.97)}
+.press:focus-visible{outline:2px solid #ff97a8;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #120b0e; color: #f7eef0; font-family: 'Manrope', system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+
+<div style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding-left: 20px">
+<div style="flex: 1 1 160px; min-width: 0; display: flex; align-items: center; gap: 10px">
+<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="7" fill="#c8374f"></rect><rect x="5.8" y="5.4" width="12.4" height="2.2" rx="1.1" fill="#ffffff"></rect><path d="M5.8 7.2H11.8C10.2 7.6 8.6 9.6 8 12.6C8 14.8 8.4 16.8 9 18.6H6.8A1 1 0 0 1 5.8 17.6Z" fill="#ffffff"></path><path d="M18.2 7.2H12.2C13.8 7.6 15.4 9.6 16 12.6C16 14.8 15.6 16.8 15 18.6H17.2A1 1 0 0 0 18.2 17.6Z" fill="#ffffff"></path></svg>
+<span style="font-size: 14px; font-weight: 800">Maku</span>
+</div>
+<label style="flex: 0 1 460px; min-width: 0; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px; box-sizing: border-box; border-radius: 19px; background: rgba(247,238,240,0.06); border: 1px solid rgba(247,238,240,0.08); color: #a9a1a3">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><line x1="16" y1="16" x2="20.5" y2="20.5"></line></svg>
+<input type="search" placeholder="Search titles, episodes or files" aria-label="Search titles, episodes or files" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; color: #f7eef0" />
+</label>
+<div style="flex: 1 1 160px; display: flex; justify-content: flex-end">
+<button type="button" aria-label="Minimize" class="press" style="width: 46px; height: 52px; border: 0; background: transparent; color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line></svg></button>
+<button type="button" aria-label="Maximize" class="press" style="width: 46px; height: 52px; border: 0; background: transparent; color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg></button>
+<button type="button" aria-label="Close" class="press" style="width: 46px; height: 52px; border: 0; background: transparent; color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button>
+</div>
+</div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<nav aria-label="Main" style="flex: 1 1 96px; display: flex; flex-direction: column; padding: 8px 10px 20px; box-sizing: border-box">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path></svg>Home</span>
+<a href="14-change-match-menu.html" aria-current="page" class="press" style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; background: rgba(200,55,79,0.12); color: #ff97a8; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="18" rx="1"></rect><line x1="7" y1="3" x2="7" y2="21"></line><path d="m13.2 5.2 2.9-.8a1 1 0 0 1 1.2.7l3.6 13.5a1 1 0 0 1-.7 1.2l-2.9.8a1 1 0 0 1-1.2-.7L12.500 6.400a1 1 0 0 1 .7-1.200Z"></path></svg>Library</a>
+<a href="13-match-list.html" class="press" style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="6" x2="21" y2="6"></line><line x1="10" y1="12" x2="21" y2="12"></line><line x1="10" y1="18" x2="21" y2="18"></line><polyline points="3 6 4.5 7.5 7 5"></polyline><polyline points="3 12 4.5 13.5 7 11"></polyline><polyline points="3 18 4.5 19.5 7 17"></polyline></svg>Tidy up<span style="position: absolute; top: 6px; right: 10px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #c8374f; color: #ffffff; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">4</span></a>
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 7.5 12 12 3 7.5"></polygon><polyline points="3 12 12 16.5 21 12"></polyline><polyline points="3 16.5 12 21 21 16.5"></polyline></svg>Convert</span>
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>History</span>
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="7" y2="7"></line><line x1="11" y1="7" x2="20" y2="7"></line><circle cx="9" cy="7" r="2"></circle><line x1="4" y1="17" x2="13" y2="17"></line><line x1="17" y1="17" x2="20" y2="17"></line><circle cx="15" cy="17" r="2"></circle></svg>Settings</span>
+</div>
+</nav>
+
+<main id="main" style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 22px; padding: 6px 32px 56px 14px; box-sizing: border-box">
+<nav aria-label="Breadcrumb" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #a9a1a3"><span>Library</span><span aria-hidden="true">›</span><span>The Starfall Collection</span><span aria-hidden="true">›</span><span aria-current="page" style="color: #f7eef0; font-weight: 700">Starfall</span></nav>
+<section aria-label="Starfall" style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 24px; border-radius: 24px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .5s cubic-bezier(.2,.8,.2,1) both">
+<span aria-hidden="true" style="position: relative; flex: 0 0 120px; aspect-ratio: 2 / 3; border-radius: 14px; overflow: hidden; background: #3b0d1b"><span style="position: absolute; right: -22%; top: -12%; width: 70%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: rgba(18,11,14,0.35)"></span></span>
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: #c8374f; color: #ffffff; font-size: 12px; font-weight: 800">Movie</span><span style="font-size: 12px; color: #a9a1a3">Matched on TMDB</span></div>
+<h1 style="margin: 0; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">Starfall</h1>
+<span style="font-size: 14px; color: #a9a1a3">2008 · 1 file · part of The Starfall Collection</span>
+<span style="font-size: 14px">English sound · English subtitles</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #d7ced0; overflow-wrap: anywhere">D:\Videos\Movies\Starfall (2008)</span>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px">
+<button type="button" class="press" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: #c8374f; color: #ffffff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20"></polygon></svg>Play</button>
+<button type="button" class="press" style="min-height: 36px; padding: 0 16px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Open folder</button>
+<button type="button" class="press" style="min-height: 36px; padding: 0 16px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Change match</button>
+<button type="button" class="press" style="min-height: 36px; padding: 0 16px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; border-color: transparent; background: transparent; color: #d7ced0">Delete</button>
+</div>
+</div>
+</section>
+
+<section aria-label="A video moved" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-radius: 20px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: 60ms">
+<span style="flex: 1 1 320px; min-width: 0; font-size: 13px"><span style="font-family: 'Geist Mono', monospace; font-size: 12px; overflow-wrap: anywhere">Starfall II (2011).mkv</span> is now Starfall II.</span>
+<button type="button" class="press" style="min-height: 36px; padding: 0 16px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Open it</button>
+</section>
+
+<section aria-labelledby="files-title" style="display: flex; flex-direction: column; gap: 14px; padding: 22px 22px 22px; border-radius: 24px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: 120ms">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px"><h2 id="files-title" style="margin: 0; font-size: 17px; font-weight: 800">Its file</h2><span style="font-size: 12px; color: #a9a1a3">1 file</span></div>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px">
+
+<button type="button" class="press" style="min-height: 36px; padding: 0 16px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 40px; border-radius: 20px">Make English subtitles</button>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; font-size: 12px; color: #a9a1a3"><span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid #60585b; flex-shrink: 0"></span>Tick videos to mark, convert, subtitle or delete several at once</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<li style="position: relative; display: grid; grid-template-columns: 20px minmax(0,1fr) minmax(0,1.15fr) auto 36px 32px; align-items: center; column-gap: 12px; min-height: 44px; padding: 4px 0; font-size: 13px">
+<span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid #60585b; flex-shrink: 0"></span>
+<button type="button" style="min-width: 0; padding: 0; border: 0; background: transparent; color: #f7eef0; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer">Starfall (2008).mkv</button>
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: #a9a1a3">English</span>
+<span style="font-size: 12px; color: #a9a1a3; white-space: nowrap">2160p · HEVC · 1 h 58 min · 26 GB</span>
+<button type="button" aria-label="Play Starfall (2008).mkv" class="press" style="width: 36px; height: 36px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20"></polygon></svg></button>
+<button type="button" aria-label="More for Starfall (2008).mkv" class="press" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: #a9a1a3; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="12" cy="19" r="1.7"></circle></svg></button>
+</li>
+</ul>
+</section>
+
+</main>
+</div>
+</div>
+</body>
+</html>

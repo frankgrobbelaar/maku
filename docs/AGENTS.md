@@ -17,9 +17,10 @@ Maku's docs are short pages, one subject each, written for the owner and for age
 - **Series and films only.** Maku is for TV series and movies, and its docs' words and examples
   are about nothing else. Kura, Maku's sibling, is named where Maku's foundations come from.
 - **`design/` is generated.** `scripts/design-snapshot.mjs` writes it from the Maku Design canvas
-  (its Names and Colour schemes boards); never edit those pages by hand. When the canvas changes,
-  refresh them (see [design.md](design.md#the-design-pages)). Screens themselves follow Kura's
-  boards, in Maku's words and colours.
+  (its Names and Colour schemes boards) and the Maku Workflows canvas ("Which title is this?",
+  boards 3.3 to 3.6); never edit those pages by hand. When a canvas changes, refresh them (see
+  [design.md](design.md#the-design-pages)). Every other screen follows Kura's boards, in Maku's
+  words and colours.
 - **Public pictures use made-up titles.** The README's pictures (`readme/`) and the design boards
   show made-up titles (The Harbour Line, Glass Orchard, the Starfall films): no real series, film,
   artwork or video, and no media server app named. Any new one keeps to that.
