@@ -23,17 +23,18 @@ export function Poster(props: {
       ) : (
         <>
           <span className="-right-[22%] -top-[12%] absolute aspect-square w-[76%] rounded-full bg-featured-orb" />
-          <span
-            className={cn(
-              "absolute font-extrabold text-white leading-none tracking-[-0.03em]",
-              props.size === "small"
-                ? "right-1 bottom-1.5 left-1.5 text-15"
-                : "right-2.5 bottom-3 left-3 text-36",
-              props.size === "tiny" && "hidden",
-            )}
-          >
-            {initials(title.name)}
-          </span>
+          {props.size !== "tiny" && (
+            <span
+              className={cn(
+                "absolute font-extrabold text-white leading-none tracking-[-0.03em]",
+                props.size === "small"
+                  ? "right-1 bottom-1.5 left-1.5 text-15"
+                  : "right-2.5 bottom-3 left-3 text-36",
+              )}
+            >
+              {initials(title.name)}
+            </span>
+          )}
         </>
       )}
     </div>

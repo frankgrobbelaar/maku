@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { sortWords } from "@/components/sort-control";
 import { shelfKind } from "@/components/title-card";
+import type { ShelfView } from "@/components/view-control";
 import type { FranchiseSummary, TitleKind, TitleSort } from "@/lib/engine";
 import { KIND_ORDER, kindHeading } from "@/lib/kinds";
 
@@ -9,9 +10,18 @@ export interface Group<T> {
   key: string;
   heading: string;
   items: T[];
-  /** What comes first under its heading, before its cards: the Library's Coming up, in its
-   * series. */
+  /** What comes first under its heading, before its cards or rows: the Library's Coming up, in
+   * its series. */
   lead?: ReactNode;
+}
+
+/** What a list is told to show its titles with: which view, and each title as a card and as a
+ * row. */
+interface Shown<T> {
+  view: ShelfView;
+  keyOf: (item: T) => string | number;
+  card: (item: T) => ReactNode;
+  row: (item: T) => ReactNode;
 }
 
 /** Whether a list in this order is grouped by type. "Recently added" and "Most missing" look
@@ -53,59 +63,66 @@ export function shelfByKind(franchises: FranchiseSummary[]): Group<FranchiseSumm
     .filter((group) => group.items.length > 0);
 }
 
-/** Poster cards in a grid; in groups, each under its type's heading, unless there's only one. */
-export function CardGrid<T>(props: {
-  groups: Group<T>[];
-  keyOf: (item: T) => string | number;
-  card: (item: T) => ReactNode;
-}) {
-  const [only, ...more] = props.groups;
+/** A list's titles as poster cards in a grid, or as rows in a panel, whichever the owner picked;
+ * in groups, each under its type's heading, unless there's only one. */
+export function TitleGroups<T>(props: Shown<T> & { groups: Group<T>[] }) {
+  const { groups, ...shown } = props;
+  const [only, ...more] = groups;
   if (only && more.length === 0) {
     return (
       <div className="flex flex-col gap-3">
         {only.lead}
-        <Cards items={only.items} keyOf={props.keyOf} card={props.card} />
+        <Items items={only.items} {...shown} />
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-7">
-      {props.groups.map((group) => (
-        <Section key={group.key} group={group} keyOf={props.keyOf} card={props.card} />
+      {groups.map((group) => (
+        <Section key={group.key} group={group} {...shown} />
       ))}
     </div>
   );
 }
 
-function Section<T>(props: {
-  group: Group<T>;
-  keyOf: (item: T) => string | number;
-  card: (item: T) => ReactNode;
-}) {
+function Section<T>(props: Shown<T> & { group: Group<T> }) {
+  const { group, ...shown } = props;
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h3 id={id} className="flex items-baseline gap-2 font-extrabold text-16">
-        {props.group.heading}{" "}
-        <span className="font-medium font-mono text-12 text-fg-muted">
-          {props.group.items.length}
-        </span>
+        {group.heading}{" "}
+        <span className="font-medium font-mono text-12 text-fg-muted">{group.items.length}</span>
       </h3>
-      {props.group.lead}
-      <Cards items={props.group.items} keyOf={props.keyOf} card={props.card} />
+      {group.lead}
+      <Items items={group.items} {...shown} />
     </section>
   );
 }
 
-function Cards<T>(props: {
-  items: T[];
-  keyOf: (item: T) => string | number;
-  card: (item: T) => ReactNode;
-}) {
+/** Cards or rows: each its own list, so the one picked fades in as it takes the other's place. */
+function Items<T>(props: Shown<T> & { items: T[] }) {
+  return props.view === "list" ? <Rows {...props} /> : <Cards {...props} />;
+}
+
+function Cards<T>(props: Shown<T> & { items: T[] }) {
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4.5 gap-y-5">
+    <ul className="grid animate-fade-in grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4.5 gap-y-5">
       {props.items.map((item) => (
         <li key={props.keyOf(item)}>{props.card(item)}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** Rows in one panel, a line between them. */
+function Rows<T>(props: Shown<T> & { items: T[] }) {
+  return (
+    <ul className="flex animate-fade-in flex-col rounded-20 border border-edge bg-glass px-2 py-1.5 shadow-panel">
+      {props.items.map((item) => (
+        <li key={props.keyOf(item)} className="border-rule border-b last:border-b-0">
+          {props.row(item)}
+        </li>
       ))}
     </ul>
   );

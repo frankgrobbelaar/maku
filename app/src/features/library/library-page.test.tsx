@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { keepView } from "@/components/view-control";
 import {
   type ComingEpisode,
   EngineProvider,
@@ -331,6 +332,116 @@ describe("LibraryPage", () => {
     (await screen.findByRole("link", { name: /The Harbour Line/ })).click();
 
     expect(await screen.findByText("A title")).toBeInTheDocument();
+  });
+
+  it("shows the shelf as a list when List is picked, a row saying what its card says", async () => {
+    engineWith();
+    renderLibrary();
+
+    // Cards, till a list is asked for.
+    expect(await screen.findByRole("radio", { name: "Cards" })).toBeChecked();
+    screen.getByRole("radio", { name: "List" }).click();
+
+    // A row starts with its name, then what it is, how much is there and where it stands.
+    const series = await screen.findByRole("link", { name: /^The Harbour Line/ });
+    expect(series).toHaveTextContent(
+      /^The Harbour LineTV series · 2004 · 291 episodes287 of 291 · 99%4 missing$/,
+    );
+    expect(series).toHaveAttribute("href", "/titles/1");
+    expect(screen.getByRole("link", { name: /^Glass Orchard/ })).toHaveTextContent(
+      /^Glass OrchardTV series · 2018 · 26 episodes26 of 26Complete$/,
+    );
+    // Films have no count: a collection's row, and a film's, is its name and what it is.
+    const collection = screen.getByRole("link", { name: /^The Starfall Collection/ });
+    expect(collection).toHaveTextContent(/^The Starfall CollectionCollection · 2 movies$/);
+    expect(collection).toHaveAttribute("href", "/franchises/3");
+    expect(screen.getByRole("link", { name: /^Northwind/ })).toHaveTextContent(
+      /^NorthwindMovie · 2009$/,
+    );
+    expect(screen.getByRole("radio", { name: "List" })).toBeChecked();
+    // By type still, each list under its heading.
+    expect(
+      screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(["Collections 1", "Series 2", "Movies 1"]);
+  });
+
+  it("keeps the view picked, opening as it was left next time too", async () => {
+    engineWith();
+    renderLibrary();
+    (await screen.findByRole("radio", { name: "List" })).click();
+    await screen.findByRole("link", { name: /^The Harbour Line/ });
+    cleanup();
+
+    renderLibrary();
+
+    expect(await screen.findByRole("link", { name: /^The Harbour Line/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "List" })).toBeChecked();
+
+    // And back to cards, a card saying where it stands over its poster.
+    screen.getByRole("radio", { name: "Cards" }).click();
+    expect(
+      await screen.findByRole("link", { name: /^4 missing\s*The Harbour Line/ }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    renderLibrary();
+    expect(await screen.findByRole("radio", { name: "Cards" })).toBeChecked();
+  });
+
+  it("keeps Coming up under the series' heading in a list too, before their rows", async () => {
+    engineWith({ "/coming": COMING });
+    renderLibrary();
+    (await screen.findByRole("radio", { name: "List" })).click();
+
+    const row = await screen.findByRole("link", { name: /^Glass OrchardTV/ });
+    const coming = screen.getByRole("region", { name: "Coming up" });
+    const series = screen.getByRole("heading", { level: 3, name: /^Series/ });
+
+    expect(series.compareDocumentPosition(coming) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(coming.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("lists everything in one list when the order looks across types", async () => {
+    engineWith();
+    renderLibrary("/library?sort=added");
+    (await screen.findByRole("radio", { name: "List" })).click();
+
+    await screen.findByRole("link", { name: /^The Harbour Line/ });
+
+    expect(screen.queryAllByRole("heading", { level: 3 })).toEqual([]);
+    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(4);
+  });
+
+  it("narrows the list with the shelf's search, as it does the cards", async () => {
+    engineWith();
+    renderLibrary();
+    (await screen.findByRole("radio", { name: "List" })).click();
+    await screen.findByRole("link", { name: /^The Harbour Line/ });
+    const search = screen.getByRole("searchbox", { name: "Search the shelf" });
+
+    fireEvent.change(search, { target: { value: "north" } });
+
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: /^The Harbour Line/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("link", { name: /^Northwind/ })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "Lantern" } });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Nothing on the shelf goes by “Lantern”.",
+    );
+  });
+
+  it("holds the list's place with rows while the shelf loads", async () => {
+    keepView("library", "list");
+    engineWith({ "/franchises": () => new Promise(() => {}) });
+    renderLibrary();
+
+    const loading = await screen.findByRole("status", { name: "Loading the shelf" });
+
+    // Rows in a panel, as the list comes, where cards would stand in a grid.
+    expect(loading.querySelector(".rounded-20.bg-glass")).not.toBeNull();
+    expect(loading.querySelector(".grid")).toBeNull();
   });
 
   it("lays the series' episodes along the days they air, under the series", async () => {

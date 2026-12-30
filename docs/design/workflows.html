@@ -1,11 +1,11 @@
 <!doctype html>
-<!-- Maku design snapshot of "Maku · a video's match, in Velvet" (https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx), taken 2026-12-30.
+<!-- Maku design snapshot of "Maku · the Library and a video's match, in Velvet" (https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx), taken 2026-12-30.
      Change the canvas, then re-run scripts/design-snapshot.mjs; don't edit this file. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maku · a video's match, in Velvet · Maku design</title>
+<title>Maku · the Library and a video's match, in Velvet · Maku design</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap">
 <style>
 body{margin:0}
@@ -29,32 +29,44 @@ a.crumb{color:#a9a1a3}a.crumb:hover{color:#f7eef0}
 <span style="font-size: 17px; font-weight: 800; letter-spacing: -0.01em">Maku</span>
 <span style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: rgba(200,55,79,0.14); color: #ff97a8; font-size: 12px; font-weight: 700">Velvet, the default scheme</span>
 </div>
-<h1 style="margin: 0; font-size: 50px; line-height: 1.04; font-weight: 800; letter-spacing: -0.03em">A video's match, put right</h1>
-<p style="margin: 0; font-size: 18px; color: #a9a1a3">“Which title is this?” as Maku 1.9.0 has it: a video's episode picked from its show's own list, and one video's match changed from its menu. Four boards, numbered as Kura's.</p>
+<h1 style="margin: 0; font-size: 50px; line-height: 1.04; font-weight: 800; letter-spacing: -0.03em">The Library and a video's match</h1>
+<p style="margin: 0; font-size: 18px; color: #a9a1a3">Cards or a list for the Library and a collection's page, drawn before it's built; and “Which title is this?” as Maku 1.9.0 has it: a video's episode picked from its show's own list, and one video's match changed from its menu. Six boards, numbered as Kura's.</p>
 <p style="margin: 0; font-size: 14px; color: #a9a1a3">Every other screen's layout is Kura's, on the <a href="https://claude.ai/artifact/XgGkfpW6doBUPcnrPqrbxb" style="font-weight: 700">Kura Workflows canvas</a>; Maku draws it in its own words and colours.</p>
 </header>
 
 <section aria-label="Boards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px">
 
 <article style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: 60ms">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; background: #c8374f; color: #ffffff; font-family: 'Geist Mono', monospace; font-size: 13px; font-weight: 500">2.3</span>
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em">The Library: cards or a list</h2>
+<p style="margin: 0; font-size: 14px; color: #a9a1a3">Cards or a list, chosen beside the order. A row says what its card says. Cards stay the default, and the choice is kept.</p>
+<a href="screens/17-library.html" class="press" style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: rgba(247,238,240,0.05); color: #f7eef0; text-decoration: none; font-size: 14px; font-weight: 600"><span>Open the board</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff97a8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="13 6 19 12 13 18"></polyline></svg></a>
+</article>
+<article style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: 120ms">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; background: #c8374f; color: #ffffff; font-family: 'Geist Mono', monospace; font-size: 13px; font-weight: 500">2.4</span>
+<h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em">A collection: cards or a list</h2>
+<p style="margin: 0; font-size: 14px; color: #a9a1a3">The same choice on a collection's page, kept apart from the Library's. A film the library lacks is a row too, its place dotted.</p>
+<a href="screens/18-collection.html" class="press" style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: rgba(247,238,240,0.05); color: #f7eef0; text-decoration: none; font-size: 14px; font-weight: 600"><span>Open the board</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff97a8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="13 6 19 12 13 18"></polyline></svg></a>
+</article>
+<article style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: 180ms">
 <span style="align-self: flex-start; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; background: #c8374f; color: #ffffff; font-family: 'Geist Mono', monospace; font-size: 13px; font-weight: 500">3.3</span>
 <h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em">Pick it from the show's own list</h2>
 <p style="margin: 0; font-size: 14px; color: #a9a1a3">The series picked lists its episodes or its specials, the missing ones first, to tick the file's own: several in a row, or one part of one.</p>
 <a href="screens/13-match-list.html" class="press" style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: rgba(247,238,240,0.05); color: #f7eef0; text-decoration: none; font-size: 14px; font-weight: 600"><span>Open the board</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff97a8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="13 6 19 12 13 18"></polyline></svg></a>
 </article>
-<article style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: 120ms">
+<article style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: 240ms">
 <span style="align-self: flex-start; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; background: #c8374f; color: #ffffff; font-family: 'Geist Mono', monospace; font-size: 13px; font-weight: 500">3.4</span>
 <h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em">Change one video's match from its menu</h2>
 <p style="margin: 0; font-size: 14px; color: #a9a1a3">A video on a title's page has “Change match…” in its menu, after “Copy path”.</p>
 <a href="screens/14-change-match-menu.html" class="press" style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: rgba(247,238,240,0.05); color: #f7eef0; text-decoration: none; font-size: 14px; font-weight: 600"><span>Open the board</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff97a8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="13 6 19 12 13 18"></polyline></svg></a>
 </article>
-<article style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: 180ms">
+<article style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: 300ms">
 <span style="align-self: flex-start; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; background: #c8374f; color: #ffffff; font-family: 'Geist Mono', monospace; font-size: 13px; font-weight: 500">3.5</span>
 <h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em">Which title is this, for that one video</h2>
 <p style="margin: 0; font-size: 14px; color: #a9a1a3">Its guesses with the one it's matched to now marked. Another chosen, only that video moves.</p>
 <a href="screens/15-change-match-one.html" class="press" style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: rgba(247,238,240,0.05); color: #f7eef0; text-decoration: none; font-size: 14px; font-weight: 600"><span>Open the board</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff97a8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="13 6 19 12 13 18"></polyline></svg></a>
 </article>
-<article style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: 240ms">
+<article style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 22px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08); animation: kfade .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: 360ms">
 <span style="align-self: flex-start; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; background: #c8374f; color: #ffffff; font-family: 'Geist Mono', monospace; font-size: 13px; font-weight: 500">3.6</span>
 <h2 style="margin: 0; font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em">Back on its page, the video moved</h2>
 <p style="margin: 0; font-size: 14px; color: #a9a1a3">The page it came from says where the video went, with “Open it”.</p>

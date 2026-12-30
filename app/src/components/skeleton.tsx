@@ -81,6 +81,27 @@ export function CardsSkeleton({ count = 6 }: { count?: number }) {
   );
 }
 
+/** Rows in a panel, as the shelf and a collection's films lay them out as a list. */
+export function RowsSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="flex flex-col rounded-20 border border-edge bg-glass px-2 py-1.5 shadow-panel">
+      {places(count).map((place) => (
+        <div
+          key={place}
+          className="flex min-h-15 items-center gap-4 border-rule border-b px-2.5 py-1.5 last:border-b-0"
+        >
+          <Skeleton className="aspect-[2/3] w-8 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Skeleton className="h-3.5 w-56 max-w-full" />
+            <Skeleton className="h-3 w-40 max-w-full" />
+          </div>
+          <Skeleton className="h-3 w-28 shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** A glass panel with a heading and rows, as seasons, the queue and History's days sit in. */
 export function PanelSkeleton({ rows = 4, className }: { rows?: number; className?: string }) {
   return (

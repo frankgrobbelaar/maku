@@ -1,0 +1,399 @@
+<!doctype html>
+<!-- Maku design snapshot of "2.3 The Library: cards or a list" (https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx), taken 2026-12-30.
+     Change the canvas, then re-run scripts/design-snapshot.mjs; don't edit this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2.3 The Library: cards or a list · Maku design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#ff97a8}a:hover{color:#ffc0cb}
+a.crumb{color:#a9a1a3;text-decoration:none}a.crumb:hover{color:#f7eef0;text-decoration:underline}
+@keyframes kfade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes kview{from{opacity:0}to{opacity:1}}
+.view{animation:kview .2s cubic-bezier(.2,.8,.2,1) both}
+.lift{transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+.lift:hover{transform:translateY(-5px)}
+.press{transition:transform .12s ease-out,filter .15s ease-out,background-color .2s ease-out}
+.press:hover{filter:brightness(1.12)}
+.press:active{transform:scale(.97)}
+.row{transition:background-color .12s ease-out}
+.row:hover{background-color:rgba(255,255,255,0.04)!important}
+.press:focus-visible,.lift:focus-visible,.row:focus-visible{outline:2px solid #ff97a8;outline-offset:3px}
+.strip{scrollbar-width:thin;scrollbar-color:#312a2d transparent}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.strip{scroll-padding-left:320px;-webkit-mask-image:linear-gradient(to right,transparent,black 36px,black calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,black 36px,black calc(100% - 36px),transparent)}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+main input::placeholder{color:#847c7f}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #120b0e; color: #f7eef0; font-family: 'Manrope', system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+
+<div style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding-left: 20px">
+<div style="flex: 1 1 160px; min-width: 0; display: flex; align-items: center; gap: 10px">
+<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="7" fill="#c8374f"></rect><rect x="5.8" y="5.4" width="12.4" height="2.2" rx="1.1" fill="#ffffff"></rect><path d="M5.8 7.2H11.8C10.2 7.6 8.6 9.6 8 12.6C8 14.8 8.4 16.8 9 18.6H6.8A1 1 0 0 1 5.8 17.6Z" fill="#ffffff"></path><path d="M18.2 7.2H12.2C13.8 7.6 15.4 9.6 16 12.6C16 14.8 15.6 16.8 15 18.6H17.2A1 1 0 0 0 18.2 17.6Z" fill="#ffffff"></path></svg>
+<span style="font-size: 14px; font-weight: 800">Maku</span>
+</div>
+<label style="flex: 0 1 460px; min-width: 0; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px; box-sizing: border-box; border-radius: 19px; background: rgba(247,238,240,0.06); border: 1px solid rgba(247,238,240,0.08); color: #a9a1a3">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><line x1="16" y1="16" x2="20.5" y2="20.5"></line></svg>
+<input type="search" placeholder="Search titles, episodes or files" aria-label="Search titles, episodes or files" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; color: #f7eef0" />
+</label>
+<div style="flex: 1 1 160px; display: flex; justify-content: flex-end">
+<button type="button" aria-label="Minimize" class="press" style="width: 46px; height: 52px; border: 0; background: transparent; color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line></svg></button>
+<button type="button" aria-label="Maximize" class="press" style="width: 46px; height: 52px; border: 0; background: transparent; color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect></svg></button>
+<button type="button" aria-label="Close" class="press" style="width: 46px; height: 52px; border: 0; background: transparent; color: #f7eef0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button>
+</div>
+</div>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+
+<nav aria-label="Main" style="flex: 1 1 96px; display: flex; flex-direction: column; padding: 8px 10px 20px; box-sizing: border-box">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path></svg>Home</span>
+<a href="17-library.html" aria-current="page" class="press" style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; background: rgba(200,55,79,0.12); color: #ff97a8; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="18" rx="1"></rect><line x1="7" y1="3" x2="7" y2="21"></line><path d="m13.2 5.2 2.9-.8a1 1 0 0 1 1.2.7l3.6 13.5a1 1 0 0 1-.7 1.2l-2.9.8a1 1 0 0 1-1.2-.7L12.500 6.400a1 1 0 0 1 .7-1.200Z"></path></svg>Library</a>
+<a href="13-match-list.html" class="press" style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="6" x2="21" y2="6"></line><line x1="10" y1="12" x2="21" y2="12"></line><line x1="10" y1="18" x2="21" y2="18"></line><polyline points="3 6 4.5 7.5 7 5"></polyline><polyline points="3 12 4.5 13.5 7 11"></polyline><polyline points="3 18 4.5 19.5 7 17"></polyline></svg>Tidy up<span style="position: absolute; top: 6px; right: 10px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #c8374f; color: #ffffff; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">4</span></a>
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 7.5 12 12 3 7.5"></polygon><polyline points="3 12 12 16.5 21 12"></polyline><polyline points="3 16.5 12 21 21 16.5"></polyline></svg>Convert</span>
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>History</span>
+<span style="flex: 1 1 72px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 4px; box-sizing: border-box; border-radius: 16px; color: #a9a1a3; text-decoration: none; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="7" y2="7"></line><line x1="11" y1="7" x2="20" y2="7"></line><circle cx="9" cy="7" r="2"></circle><line x1="4" y1="17" x2="13" y2="17"></line><line x1="17" y1="17" x2="20" y2="17"></line><circle cx="15" cy="17" r="2"></circle></svg>Settings</span>
+</div>
+</nav>
+
+<main id="main" style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 32px; padding: 6px 32px 56px 14px; box-sizing: border-box">
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; animation: kfade .5s cubic-bezier(.2,.8,.2,1) both">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<h1 style="margin: 0; font-size: 32px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">Library</h1>
+<p style="margin: 0; font-size: 14px; color: #a9a1a3">16 on the shelf · by type, oldest release first</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<label style="display: flex; align-items: center; gap: 10px; width: 256px; max-width: 100%; height: 44px; padding: 0 6px 0 16px; box-sizing: border-box; border-radius: 22px; background: rgba(247,238,240,0.05); border: 1px solid rgba(247,238,240,0.12); color: #a9a1a3; cursor: text">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="1.9" style="flex-shrink: 0"><circle cx="11" cy="11" r="6.5"></circle><line x1="16" y1="16" x2="20.5" y2="20.5"></line></svg>
+<input type="text" role="searchbox" value="" placeholder="Search the shelf" aria-label="Search the shelf" style="flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; color: #f7eef0" />
+
+<span aria-hidden="true" style="flex-shrink: 0; width: 32px; height: 32px"></span>
+</label>
+<div role="group" aria-label="Sort by" style="display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 22px; background: rgba(247,238,240,0.05)"><button type="button" aria-pressed="true" class="press" style="min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: #c8374f; color: #ffffff; font: inherit; font-weight: 800; white-space: nowrap; cursor: pointer">Release date</button><button type="button" aria-pressed="false" class="press" style="min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: transparent; color: #d7ced0; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer">Name</button><button type="button" aria-pressed="false" class="press" style="min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: transparent; color: #d7ced0; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer">Recently added</button><button type="button" aria-pressed="false" class="press" style="min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: transparent; color: #d7ced0; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer">Most missing</button></div>
+<div role="group" aria-label="View as" style="display: inline-flex; gap: 4px; padding: 4px; border-radius: 22px; background: rgba(247,238,240,0.05)"><button type="button" aria-label="Cards" title="Cards" aria-pressed="false" class="press" style="width: 36px; height: 36px; padding: 0; border: 0; border-radius: 18px; background: transparent; color: #d7ced0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg></button><button type="button" aria-label="List" title="List" aria-pressed="true" class="press" style="width: 36px; height: 36px; padding: 0; border: 0; border-radius: 18px; background: #c8374f; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg></button></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px; animation: kfade .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: 60ms">
+
+<div style="display: flex; flex-direction: column; gap: 28px">
+
+<section aria-label="Collections" style="display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 800">Collections <span style="font-family: 'Geist Mono', monospace; font-size: 12px; font-weight: 500; color: #a9a1a3">3</span></h3>
+
+
+
+<ul class="view" style="list-style: none; margin: 0; padding: 6px 8px; display: flex; flex-direction: column; border-radius: 20px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08)">
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #1f3a4a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #f5d491"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">The Kestrel Point Collection</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">Collection · 4 movies</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+
+
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="18-collection.html" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #3b0d1b"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">The Starfall Collection</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">Collection · 3 movies</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+
+
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 0">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #2c2a4a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #e0785a"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">The Marrowfield Collection</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">Collection · 2 movies</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+
+
+</span>
+</a>
+</li>
+
+</ul>
+
+</section>
+
+
+<section aria-label="Series" style="display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 800">Series <span style="font-family: 'Geist Mono', monospace; font-size: 12px; font-weight: 500; color: #a9a1a3">7</span></h3>
+
+<section aria-label="Coming up" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px"><h4 style="margin: 0; font-size: 13px; font-weight: 700; color: #a9a1a3">Coming up</h4><span style="font-size: 12px; color: #847c7f">The last four weeks and all that's listed ahead, from the episode lists</span></div>
+<div style="display: flex; align-items: center; gap: 6px">
+<button type="button" aria-label="Earlier" class="press" style="display: inline-flex; align-items: center; justify-content: center; min-height: 36px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; width: 36px; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+<button type="button" class="press" style="display: inline-flex; align-items: center; justify-content: center; min-height: 36px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 0 14px">Today</button>
+<button type="button" aria-label="Later" class="press" style="display: inline-flex; align-items: center; justify-content: center; min-height: 36px; border: 1px solid rgba(247,238,240,0.12); border-radius: 18px; background: rgba(247,238,240,0.05); color: #f7eef0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; width: 36px; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+</div>
+</div>
+<div class="strip" style="position: relative; display: flex; gap: 24px; overflow-x: auto; padding: 6px 2px 14px">
+
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; scroll-initial-target: none">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; height: 22px; padding: 0; border-radius: 11px; background: transparent; font-size: 12px; font-weight: 700; color: #847c7f">Mon 2 Nov</span>
+<a href="#main" class="lift" style="display: flex; align-items: center; gap: 12px; width: 248px; box-sizing: border-box; padding: 10px 12px 10px 10px; border-radius: 16px; border: 1px solid rgba(247,238,240,0.08); background: rgba(247,238,240,0.045); color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="position: relative; flex: 0 0 40px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: #1f3a4a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #e0785a"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 800">The Harbour Line</span>
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #d7ced0">S03E07 · Slack Water</span>
+<span style="margin-top: 2px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: #a9a1a3"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: #d6a84f; box-shadow: none; opacity: 1"></span>In your library</span>
+</span>
+</a>
+</div>
+
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; scroll-initial-target: none">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; height: 22px; padding: 0; border-radius: 11px; background: transparent; font-size: 12px; font-weight: 700; color: #847c7f">Mon 9 Nov</span>
+<a href="#main" class="lift" style="display: flex; align-items: center; gap: 12px; width: 248px; box-sizing: border-box; padding: 10px 12px 10px 10px; border-radius: 16px; border: 1px solid rgba(247,238,240,0.08); background: rgba(247,238,240,0.045); color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="position: relative; flex: 0 0 40px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: #1f3a4a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #e0785a"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 800">The Harbour Line</span>
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #d7ced0">S03E08 · Breakwater</span>
+<span style="margin-top: 2px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #f7eef0"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: transparent; box-shadow: inset 0 0 0 1.5px #90888a; opacity: 1"></span>Missing</span>
+</span>
+</a>
+</div>
+
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; scroll-initial-target: nearest">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; background: rgba(200,55,79,0.12); font-size: 12px; font-weight: 800; color: #ff97a8">Today</span>
+<a href="#main" class="lift" style="display: flex; align-items: center; gap: 12px; width: 248px; box-sizing: border-box; padding: 10px 12px 10px 10px; border-radius: 16px; border: 1px solid rgba(247,238,240,0.08); background: rgba(247,238,240,0.045); color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="position: relative; flex: 0 0 40px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: #4a1a2c"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 800">Lantern Street</span>
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #d7ced0">S01E06 · Paper Lanterns</span>
+<span style="margin-top: 2px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #ff97a8"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: transparent; box-shadow: inset 0 0 0 1.5px #90888a; opacity: 0.4"></span>Out today</span>
+</span>
+</a>
+</div>
+
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; scroll-initial-target: none">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; height: 22px; padding: 0; border-radius: 11px; background: transparent; font-size: 12px; font-weight: 700; color: #a9a1a3">Mon 16 Nov</span>
+<a href="#main" class="lift" style="display: flex; align-items: center; gap: 12px; width: 248px; box-sizing: border-box; padding: 10px 12px 10px 10px; border-radius: 16px; border: 1px solid rgba(247,238,240,0.08); background: rgba(247,238,240,0.045); color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="position: relative; flex: 0 0 40px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: #1f3a4a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #e0785a"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 800">The Harbour Line</span>
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #d7ced0">S03E09 · Undertow</span>
+<span style="margin-top: 2px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: #847c7f"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: transparent; box-shadow: inset 0 0 0 1.5px #90888a; opacity: 0.4"></span>Still to air</span>
+</span>
+</a>
+</div>
+
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; scroll-initial-target: none">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; height: 22px; padding: 0; border-radius: 11px; background: transparent; font-size: 12px; font-weight: 700; color: #a9a1a3">Fri 20 Nov</span>
+<a href="#main" class="lift" style="display: flex; align-items: center; gap: 12px; width: 248px; box-sizing: border-box; padding: 10px 12px 10px 10px; border-radius: 16px; border: 1px solid rgba(247,238,240,0.08); background: rgba(247,238,240,0.045); color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="position: relative; flex: 0 0 40px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: #4a1a2c"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 800">Lantern Street</span>
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #d7ced0">S01E07 · Last Orders</span>
+<span style="margin-top: 2px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: #847c7f"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: transparent; box-shadow: inset 0 0 0 1.5px #90888a; opacity: 0.4"></span>Still to air</span>
+</span>
+</a>
+</div>
+
+<div style="flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; scroll-initial-target: none">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; height: 22px; padding: 0; border-radius: 11px; background: transparent; font-size: 12px; font-weight: 700; color: #a9a1a3">Mon 23 Nov</span>
+<a href="#main" class="lift" style="display: flex; align-items: center; gap: 12px; width: 248px; box-sizing: border-box; padding: 10px 12px 10px 10px; border-radius: 16px; border: 1px solid rgba(247,238,240,0.08); background: rgba(247,238,240,0.045); color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="position: relative; flex: 0 0 40px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: #1f3a4a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #e0785a"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 800">The Harbour Line</span>
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #d7ced0">S03E10 · Dead Reckoning</span>
+<span style="margin-top: 2px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: #847c7f"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: transparent; box-shadow: inset 0 0 0 1.5px #90888a; opacity: 0.4"></span>Still to air</span>
+</span>
+</a>
+</div>
+
+</div>
+</section>
+
+
+
+<ul class="view" style="list-style: none; margin: 0; padding: 6px 8px; display: flex; flex-direction: column; border-radius: 20px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08)">
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #263247"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">North of Ashby</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">TV series · 2008 · 62 episodes</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+<span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">62 of 62</span>
+<span aria-hidden="true" style="flex: 0 0 72px; height: 4px; overflow: hidden; border-radius: 2px; background: #2d2629"><span style="display: block; height: 100%; width: 100%; border-radius: 2px; background: #d6a84f"></span></span>
+<span style="flex: 0 0 112px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 500; color: #a9a1a3; white-space: nowrap"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: #d6a84f; box-shadow: none; opacity: 1"></span>Complete</span>
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #1e3a2f"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #f5d491"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">Glass Orchard</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">TV series · 2012 · 25 episodes</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+<span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">25 of 25</span>
+<span aria-hidden="true" style="flex: 0 0 72px; height: 4px; overflow: hidden; border-radius: 2px; background: #2d2629"><span style="display: block; height: 100%; width: 100%; border-radius: 2px; background: #d6a84f"></span></span>
+<span style="flex: 0 0 112px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 500; color: #a9a1a3; white-space: nowrap"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: #d6a84f; box-shadow: none; opacity: 1"></span>Complete</span>
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #47223a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">Quiet Hours</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">TV series · 2015 · 6 episodes</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+<span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">6 of 6</span>
+<span aria-hidden="true" style="flex: 0 0 72px; height: 4px; overflow: hidden; border-radius: 2px; background: #2d2629"><span style="display: block; height: 100%; width: 100%; border-radius: 2px; background: #d6a84f"></span></span>
+<span style="flex: 0 0 112px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 500; color: #a9a1a3; white-space: nowrap"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: #d6a84f; box-shadow: none; opacity: 1"></span>Complete</span>
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #4a2f1a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #f5d491"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">The Curious Afterlife of the Marchetti Family Bakery</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">TV series · 2017 · 18 episodes</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+<span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">18 of 18</span>
+<span aria-hidden="true" style="flex: 0 0 72px; height: 4px; overflow: hidden; border-radius: 2px; background: #2d2629"><span style="display: block; height: 100%; width: 100%; border-radius: 2px; background: #d6a84f"></span></span>
+<span style="flex: 0 0 112px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 500; color: #a9a1a3; white-space: nowrap"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: #d6a84f; box-shadow: none; opacity: 1"></span>Complete</span>
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #1f3a4a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #e0785a"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">The Harbour Line</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">TV series · 2019 · 26 episodes</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+<span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">25 of 26 · 96%</span>
+<span aria-hidden="true" style="flex: 0 0 72px; height: 4px; overflow: hidden; border-radius: 2px; background: #2d2629"><span style="display: block; height: 100%; width: 96%; border-radius: 2px; background: #d6a84f"></span></span>
+<span style="flex: 0 0 112px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 700; color: #f7eef0; white-space: nowrap"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: transparent; box-shadow: inset 0 0 0 1.5px #90888a; opacity: 1"></span>1 missing</span>
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #3b0d1b"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #f5d491"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">Copper Meridian</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">TV series · 2022 · 16 episodes</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+<span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">13 of 16 · 81%</span>
+<span aria-hidden="true" style="flex: 0 0 72px; height: 4px; overflow: hidden; border-radius: 2px; background: #2d2629"><span style="display: block; height: 100%; width: 81%; border-radius: 2px; background: #d6a84f"></span></span>
+<span style="flex: 0 0 112px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 700; color: #f7eef0; white-space: nowrap"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: transparent; box-shadow: inset 0 0 0 1.5px #90888a; opacity: 1"></span>3 missing</span>
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 0">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #4a1a2c"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">Lantern Street</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">TV series · 2026 · 5 episodes</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+<span style="flex: none; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a9a1a3; white-space: nowrap">5 of 5</span>
+<span aria-hidden="true" style="flex: 0 0 72px; height: 4px; overflow: hidden; border-radius: 2px; background: #2d2629"><span style="display: block; height: 100%; width: 100%; border-radius: 2px; background: #d6a84f"></span></span>
+<span style="flex: 0 0 112px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 500; color: #a9a1a3; white-space: nowrap"><span aria-hidden="true" style="flex-shrink: 0; width: 8px; height: 8px; border-radius: 3px; background: transparent; box-shadow: none; opacity: 1"></span>Airing</span>
+</span>
+</a>
+</li>
+
+</ul>
+
+</section>
+
+
+<section aria-label="Movies" style="display: flex; flex-direction: column; gap: 12px">
+<h3 style="margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 800">Movies <span style="font-family: 'Geist Mono', monospace; font-size: 12px; font-weight: 500; color: #a9a1a3">6</span></h3>
+
+
+
+<ul class="view" style="list-style: none; margin: 0; padding: 6px 8px; display: flex; flex-direction: column; border-radius: 20px; background: rgba(247,238,240,0.045); border: 1px solid rgba(247,238,240,0.08)">
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #2c2a4a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">The Lamplighter's Almanac</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">Movie · 1996</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+
+
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #1e3a2f"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #e0785a"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">Half Past Yesterday</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">Movie · 2004</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+
+
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #4a2f1a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #d6a24e"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">Saltmarsh Summer</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">Movie · 2009</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+
+
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #263247"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #f5d491"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">The Quiet Cartographer</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">Movie · 2013</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+
+
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 1px solid rgba(247,238,240,0.06)">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #47223a"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #f5d491"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">Nine Rooms and a Garden</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">Movie · 2018</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+
+
+</span>
+</a>
+</li>
+
+<li style="border-bottom: 0">
+<a href="#main" class="row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 60px; padding: 6px 10px; box-sizing: border-box; border-radius: 10px; color: #f7eef0; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 32px; position: relative; width: 32px; height: 48px; overflow: hidden; border-radius: 6px; background: #3b0d1b"><span style="position: absolute; right: -22%; top: -12%; width: 76%; aspect-ratio: 1 / 1; border-radius: 50%; background: #e0785a"></span></span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 800; line-height: 1.375; overflow-wrap: anywhere">An Understudy's Year</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #a9a1a3">Movie · 2022</span></span>
+<span style="margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px">
+
+
+</span>
+</a>
+</li>
+
+</ul>
+
+</section>
+
+
+</div>
+</div>
+
+</main>
+</div>
+</div>
+</body>
+</html>

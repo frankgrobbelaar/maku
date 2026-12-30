@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShelfCard } from "@/components/title-card";
+import { keepView, keptView } from "@/components/view-control";
 import {
   EngineProvider,
   type FranchiseMissing,
@@ -317,6 +318,76 @@ describe("FranchisePage", () => {
     expect(screen.queryByText("Not in library")).not.toBeInTheDocument();
   });
 
+  it("shows its films as a list when List is picked, the ones it lacks as rows too", async () => {
+    fakeEngine({
+      "/franchises/7": COLLECTION,
+      "/franchises/7/missing": { titles: [ORIGINS, HOMECOMING], looking: false },
+    });
+    renderWithEngine(<FranchisePage />, "/franchises/7?missing");
+
+    // Cards, till a list is asked for.
+    expect(await screen.findByRole("radio", { name: "Cards" })).toBeChecked();
+    screen.getByRole("radio", { name: "List" }).click();
+
+    // A row starts with its name, then what it is; one the library lacks says so at its end.
+    const own = await screen.findByRole("link", { name: /^StarfallMovie/ });
+    expect(cards()).toEqual([
+      "Starfall: OriginsMovie · 2010Not in library",
+      "StarfallMovie · 2014",
+      "Starfall IIMovie · 2017",
+      "Starfall: AscentMovie · 2021",
+      "Starfall: HomecomingMovieComing",
+    ]);
+    expect(own).toHaveAttribute("href", "/titles/7");
+    // Maku has no page for a film it doesn't have: its row opens what TMDB knows of it.
+    expect(screen.queryByRole("link", { name: /Origins|Homecoming/ })).not.toBeInTheDocument();
+    screen.getByRole("button", { name: "Starfall: Origins: not in library" }).click();
+    expect(await screen.findByRole("dialog", { name: "Starfall: Origins" })).toBeInTheDocument();
+  });
+
+  it("says in a row how much of a series is there, under its type's heading", async () => {
+    const line = { ...HARBOUR_LINE, aired: 24, present: 21, missing: 3 };
+    fakeEngine({ "/franchises/3": franchiseOf([line, STARFALL], "The Harbour Line") });
+    renderWithEngine(<FranchisePage />, "/franchises/3");
+    (await screen.findByRole("radio", { name: "List" })).click();
+
+    const series = await screen.findByRole("region", { name: "Series 1" });
+    expect(within(series).getByRole("listitem")).toHaveTextContent(
+      /^The Harbour LineTV series · 2019 · 24 episodes21 of 24 · 88%3 missing$/,
+    );
+    expect(
+      within(screen.getByRole("region", { name: "Movies 1" })).getByRole("listitem"),
+    ).toHaveTextContent(/^StarfallMovie · 2014$/);
+
+    // An order that looks across types is one list, under no heading.
+    screen.getByRole("radio", { name: "Recently added" }).click();
+    expect(await screen.findByText("2 titles · newest added first")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("keeps the view picked for every collection's page, apart from the Library's", async () => {
+    fakeEngine({
+      "/franchises/7": COLLECTION,
+      "/franchises/8": franchiseOf([STARFALL_II, ASCENT], "The Starfall Collection"),
+    });
+    // The Library as a list leaves a collection's page as cards.
+    keepView("library", "list");
+    renderWithEngine(<FranchisePage />, "/franchises/7");
+    expect(await screen.findByRole("radio", { name: "Cards" })).toBeChecked();
+    screen.getByRole("radio", { name: "List" }).click();
+    await screen.findByRole("link", { name: /^StarfallMovie/ });
+    cleanup();
+
+    renderWithEngine(<FranchisePage />, "/franchises/8");
+
+    expect(await screen.findByRole("radio", { name: "List" })).toBeChecked();
+    expect(screen.getByRole("link", { name: /^Starfall II/ })).toHaveTextContent(
+      /^Starfall IIMovie · 2017$/,
+    );
+    expect(keptView("library")).toBe("list");
+  });
+
   it("finds films by name, the ones it lacks too, and keeps the search with them", async () => {
     fakeEngine({
       "/franchises/7": COLLECTION,
@@ -521,6 +592,21 @@ describe("FranchisePage", () => {
     expect(
       await screen.findByRole("status", { name: "Loading the collection" }),
     ).toBeInTheDocument();
+  });
+
+  it("holds a list's place with rows while it loads", async () => {
+    keepView("franchise", "list");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    renderWithEngine(<FranchisePage />, "/franchises/7");
+
+    const loading = await screen.findByRole("status", { name: "Loading the collection" });
+
+    // Under the header's shape, rows in a panel where cards would stand in a grid.
+    expect(loading.querySelector(".rounded-20.bg-glass")).not.toBeNull();
+    expect(loading.querySelector(".grid")).toBeNull();
   });
 
   it("says when the engine couldn't find it", async () => {

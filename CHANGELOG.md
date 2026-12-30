@@ -8,6 +8,15 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+### Added
+- Cards or a list. The Library's shelf and a collection's films show as poster cards, as
+  before, or as a list, a row a title: its poster small, its name and what it is, and for a
+  series how much of it is in your library with a thin bar, and where it stands (missing,
+  complete, airing). Two small buttons beside the order pick which, and Maku remembers it,
+  for the Library and for the collections' pages each, after a restart too. The films a
+  collection is missing are rows in the list as well, dotted and fainter, and open the same
+  card.
+
 ## 1.10.0 - 2026-12-30
 
 ### Changed

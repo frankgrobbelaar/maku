@@ -10,7 +10,8 @@ and [../CLAUDE.md](../CLAUDE.md).
   [docs/design/](https://github.com/frankgrobbelaar/kura/tree/main/docs/design) has them as
   pages): layout, spacing, states. The words are Maku's (series and films, "Which title is this?",
   collections), and the colours are Maku's tokens, never a board's own values. "Which title is
-  this?" has Maku's own boards as well, 3.3 to 3.6 of the Maku Workflows canvas
+  this?" has Maku's own boards as well, 3.3 to 3.6 of the Maku Workflows canvas, and so have
+  the Library and a collection's page as cards or a list, 2.3 and 2.4
   ([docs/design/workflows.html](../docs/design/workflows.html)).
 - Use only Maku's tokens (`src/styles/tokens.css`). Every colour token reads the scheme the owner
   chose (`--scheme-*`, picked by `data-scheme` on `<html>`), so a screen built from them is right
@@ -82,6 +83,16 @@ and [../CLAUDE.md](../CLAUDE.md).
   special that's a title of its own is one video, as a film is, with no episodes. Words for one
   video ("Released", "Its file", "The special" in Continue watching, a card without a count)
   follow `film`, never `kind === "movie"`.
+- A list of titles shows as poster cards or as a list (boards 2.3 and 2.4): `TitleGroups`
+  (`components/title-groups.tsx`) is given the view and each title as a `card` and as a `row`,
+  and lays either out under the same headings, a group's rows in one glass panel with a rule
+  between them. `ViewControl` sits right after the sort, and the choice is kept as the order
+  is (`useKeptView`, `keptView` and `keepView` in `components/view-control.tsx`; the
+  Library's and the collections' pages' apart, cards till a list is picked). A row
+  (`components/title-row.tsx`: `ROW`, `RowWords`, `RowEnd`, `RowTag`) says what its card says,
+  from the same words (`tagOf`, `titleFacts`, `franchiseFacts` in `components/title-card.tsx`),
+  and a film a collection lacks is a row too (`MissingRow`). The loading shape follows the
+  view (`RowsSkeleton`), and so does what `useKeptScroll` is told the page shows.
 - Home is the library in numbers, Continue watching and what needs the owner. The series and
   films are the Library's (`features/library/`, right under Home in the nav rail): the shelf, its
   search and order kept in its address (`?q=`, `?sort=`, so Home's "Most missing first" opens

@@ -176,6 +176,21 @@ Everything decided so far. Don't ask again; change only with the owner.
   date). While Maku is open, going back to a page finds it where it was scrolled, and a series
   on the season picked with its list where it was; with none picked, a series opens on the season
   of the video Continue watching would play, that video in view.
+- **Cards or a list** (the owner, 2026-12-30, for Maku and Kura: "Also everywhere we see the
+  card view, add the ability to see cards or a list please"; of boards 2.3 and 2.4: "Yes build
+  it"): the Library's shelf and a collection's films show as poster cards or as a list, picked
+  with two icons beside the order (the search, the order, then the view). A row is a title:
+  its poster small, its name and what it is, then for a series how much of it is there ("287
+  of 291 · 99%", the percent only while something's missing, and a thin bar) and where it
+  stands (missing, complete, airing), as its card says them; a film's row, and a collection's,
+  is its name and what it is. Each type's rows share a panel under the type's heading, Coming
+  up before the series' rows, and an order that looks across types is one panel. A film a
+  collection lacks is a dotted, fainter row that opens the same card as its placeholder does.
+  Claude's choices, put to the owner with the boards: cards are what a page opens as till the
+  list is picked; the choice is kept as the order is, after a restart too, the Library's and
+  the collections' pages' apart; and Home's Continue watching, the Library's Coming up, the
+  scan's "Found so far" and "Choose a poster" stay as they are, as they aren't lists of the
+  library's titles to look through.
 - **Links** (the owner, 2026-12-09: "the ability to add some links to the library items"): a
   title's About ends with its page on TMDB and the owner's own links after it, in their order,
   each opened in the browser; "Edit links" ("Add a link" while there are none) opens Links, a
@@ -296,9 +311,10 @@ Everything decided so far. Don't ask again; change only with the owner.
   [Maku and Kura links](https://claude.ai/artifact/ArD2gKr2YGPUxMt827BNsA) ("That looks good")
   and [AI and tools in Settings](https://claude.ai/artifact/Tr6m7Cir1J6Nk9aTfiuNrj) ("the
   settings look good, build them"), both 2026-12-09, and
-  [Maku Workflows](https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx) ("Which title is this?" as
-  built, in Velvet: boards 3.3 to 3.6, numbered as Kura's and following them one for one, made
-  2026-12-30 at the owner's "Update makus canvases from here"; snapshots in
+  [Maku Workflows](https://claude.ai/artifact/5mvBYUw9824GsmcR41isgx) (in Velvet: "Which title
+  is this?" as built, boards 3.3 to 3.6, made 2026-12-30 at the owner's "Update makus canvases
+  from here", and the Library and a collection as cards or a list, boards 2.3 and 2.4, of the
+  same day; numbered as Kura's and following them one for one; snapshots in
   [docs/design/](docs/design/workflows.html)). Kura's canvases are the source for every other
   screen's layout.
 

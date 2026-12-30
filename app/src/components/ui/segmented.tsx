@@ -1,17 +1,19 @@
+import type { LucideIcon } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 interface SegmentedProps<T extends string> {
   label: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; icon?: LucideIcon }[];
   onChange: (value: T) => void;
   className?: string;
 }
 
 /**
  * One choice from a few, shown side by side (Clean names, Keep my names). Built on Radix's
- * ToggleGroup, so arrow keys move between the choices.
+ * ToggleGroup, so arrow keys move between the choices. A choice with an `icon` shows it alone
+ * (cards or a list), its label said to screen readers and on hover.
  */
 export function Segmented<T extends string>({
   label,
@@ -34,9 +36,14 @@ export function Segmented<T extends string>({
         <ToggleGroup.Item
           key={option.value}
           value={option.value}
-          className="press min-h-9 cursor-pointer rounded-18 px-4 font-bold text-fg-soft data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-on-accent"
+          aria-label={option.icon ? option.label : undefined}
+          title={option.icon ? option.label : undefined}
+          className={cn(
+            "press min-h-9 cursor-pointer rounded-18 font-bold text-fg-soft data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-on-accent",
+            option.icon ? "inline-flex w-9 items-center justify-center" : "px-4",
+          )}
         >
-          {option.label}
+          {option.icon ? <option.icon aria-hidden="true" className="size-4" /> : option.label}
         </ToggleGroup.Item>
       ))}
     </ToggleGroup.Root>

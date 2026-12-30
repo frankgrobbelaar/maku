@@ -169,6 +169,17 @@ lists (before → after), toasts with Undo, and dialogs.
   button says what the ticks make the file ("Confirm S00E02 and S00E03 of …") or what it waits
   for ("Pick the special first", "Pick ones in a row first"), and the series picked says it too,
   before its kind.
+- **Cards or a list** (boards [2.3](design/screens/17-library.html) and
+  [2.4](design/screens/18-collection.html)): wherever the library's titles are poster cards,
+  two icons in a well right after the sort ("View as": Cards, List) show them as a list
+  instead. A group's rows share one glass panel under its heading, a rule between them; a row
+  is 60 px at least, its poster 32 px wide, its name in extra bold with what it is under it,
+  and for a series at its right how much is there in Geist Mono ("287 of 291 · 99%", the
+  percent only while something's missing), a 72 px bar and where it stands, by shape and a
+  word that line up down the list ("4 missing" stands out; "Complete" and "Airing" are
+  quieter). A film's row, and a collection's, ends after its words. A film a collection lacks
+  is a fainter row, its poster's place dotted with the poster dimmed in it, saying "Not in
+  library" or "Coming". Each view fades in over 200 ms as it takes the other's place.
 - **The small things** (Kura's board 5.3): a drive unplugged, not enough space, a file in use, a
   crash, a failed conversion, a name already taken, offline, a name Windows can't use, and Maku's
   own, no TMDB key yet. Each message names the problem, says what Maku already did, and offers the
@@ -190,8 +201,9 @@ lists (before → after), toasts with Undo, and dialogs.
 `scripts/design-snapshot.mjs`. From the Maku Design canvas, [index.html](design/index.html) is
 the Names board and [schemes.html](design/schemes.html) the Colour schemes board, every scheme in
 dark and light. From the Maku Workflows canvas, [workflows.html](design/workflows.html) is its
-overview and [screens/](design/screens/) its boards, in Velvet's dark with made-up titles: "Which
-title is this?" with the show's own list
+overview and [screens/](design/screens/) its boards, in Velvet's dark with made-up titles: the
+Library as cards or a list ([2.3](design/screens/17-library.html)), a collection's page the
+same ([2.4](design/screens/18-collection.html)), "Which title is this?" with the show's own list
 ([3.3](design/screens/13-match-list.html)), "Change match…" in a video's menu
 ([3.4](design/screens/14-change-match-menu.html)), the match screen for that one video
 ([3.5](design/screens/15-change-match-one.html)) and its page afterwards

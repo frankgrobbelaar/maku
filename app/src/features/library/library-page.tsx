@@ -4,19 +4,21 @@ import { AddFirstFolder } from "@/components/add-folder";
 import { EmptyState, ShelfIllustration } from "@/components/empty-state";
 import { EngineProblem } from "@/components/engine-problem";
 import { NoMatches, SearchField, useAddressSearch } from "@/components/search-field";
-import { CardsSkeleton, Loading } from "@/components/skeleton";
+import { CardsSkeleton, Loading, RowsSkeleton } from "@/components/skeleton";
 import { asSort, keepSort, keptSort, SortControl } from "@/components/sort-control";
 import { ShelfCard } from "@/components/title-card";
 import {
-  CardGrid,
   type Group,
   groupsByType,
   orderWords,
   shelfByKind,
+  TitleGroups,
   together,
 } from "@/components/title-groups";
+import { ShelfRow } from "@/components/title-row";
 import { NoTmdbKey } from "@/components/tmdb-key";
 import { Button } from "@/components/ui/button";
+import { useKeptView, ViewControl } from "@/components/view-control";
 import {
   type Scan,
   type TitleSort,
@@ -32,12 +34,13 @@ import { matches } from "@/lib/search";
 import { ComingUp } from "./coming-up";
 
 /**
- * The Library: every series and film as poster cards, by type (collections, then series and films
- * on their own) and oldest release first unless the owner picks another order, and what's coming
- * up of the series under their heading. A collection of several films is one card with a page of
- * its own. The search finds a collection by its name or any of its films', and narrows Coming up
- * too. The order picked is kept, so the Library opens in it however it's opened, and going back
- * to it finds it where it was scrolled.
+ * The Library: every series and film as poster cards, or as a list when the owner picks that, by
+ * type (collections, then series and films on their own) and oldest release first unless the
+ * owner picks another order, and what's coming up of the series under their heading. A
+ * collection of several films is one card, or one row, with a page of its own. The search finds
+ * a collection by its name or any of its films', and narrows Coming up too. The order and the
+ * view picked are kept, so the Library opens in them however it's opened, and going back to it
+ * finds it where it was scrolled.
  */
 export function LibraryPage() {
   const engine = useEngine();
@@ -45,9 +48,10 @@ export function LibraryPage() {
   const scan = useScan();
   const [sort, setSort] = useAddressSort();
   const [query, setQuery] = useAddressSearch();
+  const [view, setView] = useKeptView("library");
   const franchises = useFranchises(sort);
   const coming = useComing();
-  useKeptScroll(`${sort} ${query}`, franchises.data !== undefined && !coming.isPending);
+  useKeptScroll(`${sort} ${query} ${view}`, franchises.data !== undefined && !coming.isPending);
 
   const working = engine.state !== "failed";
   const empty = folders.data?.length === 0;
@@ -83,6 +87,7 @@ export function LibraryPage() {
               />
             )}
             <SortControl value={sort} onChange={setSort} />
+            <ViewControl value={view} onChange={setView} />
           </div>
         )}
       </header>
@@ -100,7 +105,7 @@ export function LibraryPage() {
       )}
       {working && !empty && !franchises.data && (
         <Loading label="Loading the shelf" queries={[folders, franchises]}>
-          <CardsSkeleton count={12} />
+          {view === "list" ? <RowsSkeleton count={8} /> : <CardsSkeleton count={12} />}
         </Loading>
       )}
       {working && folders.data && !empty && franchises.data?.length === 0 && (
@@ -117,13 +122,15 @@ export function LibraryPage() {
           {found.length === 0 ? (
             <NoMatches>Nothing on the shelf goes by “{query.trim()}”.</NoMatches>
           ) : (
-            <CardGrid
+            <TitleGroups
               groups={leading(
                 groupsByType(sort) ? shelfByKind(found) : together(found),
                 shows.length > 0 ? <ComingUp shows={shows} /> : null,
               )}
+              view={view}
               keyOf={(franchise) => franchise.id}
               card={(franchise) => <ShelfCard franchise={franchise} />}
+              row={(franchise) => <ShelfRow franchise={franchise} />}
             />
           )}
         </section>

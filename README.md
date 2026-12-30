@@ -62,11 +62,14 @@ IMDb page, a fan wiki, a trailer), beside its page on TMDB, each opened in your 
 Films TMDB keeps together are one collection, with the films you don't have yet in their places,
 and Maku keeps watching for new ones. The Library lays the episodes of your shows along the days
 they air: the last four weeks, so you see what you've missed, and all that's still to come, each
-saying whether you have it. It keeps the order you pick, a page you go back to is as you left it,
+saying whether you have it. Both show as poster cards or as a list, a row a title, whichever
+you pick. Maku keeps that and the order you pick, a page you go back to is as you left it,
 and the search at the top finds a series or film by any name it goes by, an episode by its number
 or name, and a video by its file's name.
 
 ![The Library: your series, with the days their episodes air along the top](docs/readme/library.png)
+
+![The same shelf as a list: a row a title, how much of each you have and where it stands](docs/readme/library-list.png)
 
 ![A collection's page, the films you're missing in their places](docs/readme/collection.png)
 
