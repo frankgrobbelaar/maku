@@ -8,6 +8,8 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+## 1.10.0 - 2026-12-30
+
 ### Changed
 - Specials have a folder of their own. Tidy up files a special that's a title of its own, a
   single video, under `Specials\`, beside `Movies\` and named as a film is, so it's never among
