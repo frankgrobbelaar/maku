@@ -8,6 +8,8 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+## 1.7.1 - 2026-12-30
+
 ### Fixed
 - A film could be taken for another of its series from the year before or after, named much alike
   and as long, when that one was all TMDB found for its name. It waits for you now, with that one
