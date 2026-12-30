@@ -277,23 +277,21 @@ function Header({ title, onAsk }: { title: TitleDetail; onAsk: (asking: Asking) 
   const playing = usePlayingFile();
   // A film, or anything that's one video, plays from the top: its files in order.
   const playable = title.videos.filter((video) => !video.problem);
-  const film = title.kind === "movie" || title.videos.length === 1;
+  const film = title.film || title.videos.length === 1;
   const first = film ? playable[0] : undefined;
   // The films its collection lacks, on the collection's page: a film alone in the library has
   // one too. A series stands alone, so it never asks; a film whose videos are all gone has no
   // collection left to show.
   const franchiseId = title.franchise?.id ?? title.id;
-  const missing = useFranchiseMissing(franchiseId, title.kind === "movie");
+  const missing = useFranchiseMissing(franchiseId, title.film);
   const lacking =
-    title.kind === "movie" && title.files > 0 && !missing.isError
-      ? (missing.data?.titles.length ?? 0)
-      : 0;
+    title.film && title.files > 0 && !missing.isError ? (missing.data?.titles.length ?? 0) : 0;
   const seasons = title.seasons.length;
   const facts = [
     title.year ? String(title.year) : null,
     seasons > 0 ? `${seasons} ${seasons === 1 ? "season" : "seasons"}` : null,
     title.aired > 0 ? `${title.aired} episodes` : null,
-    title.kind === "movie" || title.aired === 0 ? files(title.files) : null,
+    title.film || title.aired === 0 ? files(title.files) : null,
     title.franchise ? `part of ${title.franchise.name}` : null,
   ].filter(Boolean);
 
@@ -796,8 +794,7 @@ function Videos(props: {
     : shown.videos;
   const season = (shelf: Shelf) => shelf.key !== "0" && shelf.key !== "other";
   const numbered = found.some((video) => video.episode !== null);
-  const heading =
-    title.kind === "movie" ? (title.videos.length === 1 ? "Its file" : "Its files") : "Videos";
+  const heading = title.film ? (title.videos.length === 1 ? "Its file" : "Its files") : "Videos";
   const without = title.videos.filter((video) => !video.problem && !english(video)).length;
   const watched = title.videos.filter((video) => video.watched).length;
   const note = [

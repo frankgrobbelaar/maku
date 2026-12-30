@@ -129,7 +129,7 @@ def of_file(conn: sqlite3.Connection, file_id: int) -> list[Waiting]:
     row = conn.execute(
         """SELECT f.id, f.path, f.size, f.duration, f.height, f.codec, f.probe, f.guesses,
                   f.entry_id, f.confidence, f.pinned, f.title_id, f.season, t.name, t.kind,
-                  t.year, t.tmdb_type, t.tmdb_id, t.minutes,
+                  t.special, t.year, t.tmdb_type, t.tmdb_id, t.minutes,
                   COALESCE(t.poster_choice, t.poster) AS poster,
                   (SELECT COUNT(*) FROM files AS o
                    WHERE o.title_id = f.title_id AND o.gone_at IS NULL) AS held
@@ -152,8 +152,10 @@ def of_file(conn: sqlite3.Connection, file_id: int) -> list[Waiting]:
 
 
 def _kind_now(row: sqlite3.Row) -> Kind:
-    """What a placed video is, whatever its name reads as: a film, a special (season 0) or an
-    episode."""
+    """What a placed video is, whatever its name reads as: a film, a special (season 0, or the
+    whole of a film that's called a special) or an episode."""
+    if row["special"]:
+        return Kind.SPECIAL
     if row["kind"] == "movie" or row["season"] is None:
         return Kind.MOVIE
     return Kind.SPECIAL if row["season"] == 0 else Kind.EPISODE

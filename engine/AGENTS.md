@@ -34,6 +34,13 @@ Start with [../AGENTS.md](../AGENTS.md) and [../CLAUDE.md](../CLAUDE.md).
 
 - `core/` imports nothing that does I/O: no `sqlite3`, `subprocess`, `httpx`, file reads or writes,
   and nothing from `api/`. It takes values and returns values.
+- What a title is and whether it's one video are two things. What it's called (series, movie or
+  special) is `titles.kind_of`: the records keep a special as the film TMDB lists it as, with
+  `titles.special` beside it, so never read `titles.kind` alone for what to show or where to
+  file. It says which of the library's folders a title that's one video is filed under
+  (`maku/core/naming.py`: what comes in episodes goes under `TV`). `titles.is_film` says whether
+  it's one video with no episodes, as a film is and a special is. Ask the one that fits, never
+  `kind == "movie"` for both.
 - Files in the library change only by applying a plan the owner approved. Every applied change is
   journaled so it can be undone; replaced and duplicate files go to quarantine, never deleted.
 - Never print to stdout while serving: the shell reads the one ready line. Log with `logging`.

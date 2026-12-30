@@ -217,6 +217,12 @@ Harbour Line: The Night Train`), and placed only when TMDB keeps it as a film or
 title of its own, or its show's special by the names TMDB gives it. The owner's choice of a film
 for one of several files alike is that file's alone, with its other pieces; the others wait.
 
+TMDB has no word for a special that's a title of its own: it lists one among its films, with a
+film's facts and no episodes. Maku calls such a film a special when it's kept as one
+(`titles.special`): found this way for a file kept among a series' specials, kept in the library's
+own `Specials` folder, where Tidy up files one, or called so by the owner on "Which title is
+this?". It's still TMDB's film in the records (its page there, its collection, its poster).
+
 ## Collections
 
 A film's details name the collection it belongs to (`belongs_to_collection`), and Maku asks for the

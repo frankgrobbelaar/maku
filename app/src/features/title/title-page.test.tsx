@@ -50,6 +50,7 @@ const HARBOUR: TitleDetail = {
   about: UNKNOWN,
   id: 1,
   kind: "series",
+  film: false,
   name: "The Harbour Line",
   year: 1989,
   released: "1989-04-26",
@@ -174,6 +175,7 @@ const STARFALL: TitleDetail = {
   ...HARBOUR,
   id: 3,
   kind: "movie",
+  film: true,
   name: "Starfall",
   year: 2001,
   released: "2001-07-13",
@@ -747,6 +749,28 @@ describe("TitlePage", () => {
     expect(screen.getByRole("heading", { name: "Its file" })).toBeInTheDocument();
   });
 
+  it("a special that's a title of its own reads as a film does", async () => {
+    // TMDB lists it among its films: it has no episodes, and it came out once.
+    renderTitle({
+      ...STARFALL,
+      id: 4,
+      kind: "special",
+      name: "Quiet Hours: Fog Bound",
+      year: 2017,
+      about: { ...UNKNOWN, started: "2017-12-20", minutes: 63, status: "finished" },
+    });
+
+    expect(await screen.findByText("Special")).toBeInTheDocument();
+    expect(screen.getByText("2017 · 1 file")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Seasons" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Its file" })).toBeInTheDocument();
+    const about = screen.getByRole("region", { name: "About" });
+    expect(about).toHaveTextContent("Released20 Dec 2017");
+    expect(about).toHaveTextContent("StatusOut");
+    expect(about).toHaveTextContent("Length1 h 3 min");
+    expect(about).not.toHaveTextContent("an episode");
+  });
+
   it("lists its videos a season at a time, each by its episode's title", async () => {
     renderTitle({
       ...HARBOUR,
@@ -814,6 +838,7 @@ describe("TitlePage", () => {
           titleId: HARBOUR.id,
           title: HARBOUR.name,
           kind: "series",
+          film: false,
           hasPoster: false,
           playedAt: "2026-12-16T20:00:00+00:00",
           upNext: true,

@@ -155,7 +155,8 @@ Everything decided so far. Don't ask again; change only with the owner.
 - **Collections**: the films TMDB keeps in one collection make one shelf item and a page of their
   own, named as TMDB names the collection ("The Starfall Collection"), with "Missing films" (the
   collection's films the library lacks, looked up in the background, a coming one marked so). A
-  series stands alone. Kinds are "TV series" and "Movie".
+  series stands alone. Kinds are "TV series", "Movie" and "Special" (a special that's a title of
+  its own, below).
 - **Home and the Library** (the owner, 2026-11-13: "The home page feels slightly too long. I want
   us to move the Library and coming up next to a new sidebar tab under home called Library"):
   Home, titled "Home", keeps the library in numbers, Continue watching and what needs the owner.
@@ -217,6 +218,28 @@ Everything decided so far. Don't ask again; change only with the owner.
   of these", under a list of specials, files an extra the list doesn't name. There's no list
   for a film, for a whole title's change, or when a list can't be had: then the number boxes,
   as before. The Tab key stops at the list once; the arrow keys, Home and End go along it.
+- **Specials have a folder of their own** (the owner, 2026-12-30, of specials Kura had filed with
+  the films: "so that they do not get grouped under movies", "Make sure this is the case for
+  both maku and kura"): a special that's a title of its own, one video, is filed under
+  `Specials\`, beside `Movies\` and named as a film is,
+  `Specials\Title (Year)\Title (Year).mkv`, and is a "Special" on its card, its page and every
+  list, in a group of its own after the movies. TMDB has no word for one (it lists it among its
+  films), so Maku calls a film a special when it's kept as one (`titles.special`; the records
+  keep it as the film it is, and `kind_of` in `maku/titles.py` says what it's called): a film
+  found for a video kept among a series' specials (its `Specials` folder, season 0, "Special
+  05"), or kept in the library's own `Specials\Title (Year)\`, where Maku files one, so new
+  records find it a special again; or the owner says so on "Which title is this?", where "It is
+  a: Special or extra" calls the film a special and "Movie", said of a video it had already,
+  calls it a movie again (a film's extra, as its trailer, never makes it one). Called a special,
+  it stays one till the owner says otherwise. What a title is and whether it's one video are two
+  things (`titles.is_film`, the API's `film`), so a special's page reads as a film's ("Released",
+  "Its file"). What comes in episodes is filed as any show is, under `TV\`, and a show's own
+  specials stay in its `Season 00` (Claude's reading, told to the owner: each folder then holds
+  shows or single videos, never both, as a media server app reads a library, and only what was
+  under `Movies\` moves). Updating, the next scan looks every film up again (migration 6), which
+  tells the specials still kept with their series; one Tidy up had moved under `Movies\` before
+  has nothing left to tell it by and stays a movie till the owner says. Tidy up proposes the
+  moves, applied only when the owner says, as ever.
 - Everything else Kura does stays, for series and movies: the gap analysis per series (a Markdown
   report), clean names (Plex's layout, never named in the app: "Clean names" or "Keep my names"),
   tidy folders with undo, quarantine, the queue with nights only, English subtitles made on the PC

@@ -90,11 +90,17 @@ function Card({ item, onStop }: { item: Continuing; onStop: () => void }) {
   );
 }
 
-/** "S01E05 · Lanterns Over the Lake", or the file's name for a video without an episode. */
+/** "S01E05 · Lanterns Over the Lake"; "The film" or "The special" for a title that's one video;
+ * or the file's name for a video without an episode. */
 function episodeWords(item: Continuing, video: NextVideo): string {
   const code = codeOf(video);
-  if (!code) return item.kind === "movie" ? "The film" : split(video.path)[0];
+  if (!code) return item.film ? whole(item) : split(video.path)[0];
   return video.name ? `${code} · ${video.name}` : code;
+}
+
+/** What a video is called when it's all of its title. */
+function whole(item: Continuing): string {
+  return item.kind === "special" ? "The special" : "The film";
 }
 
 /** "12 min left", or "Up next" for the one after the last seen. */
@@ -116,7 +122,7 @@ function playItem(item: Continuing, video: NextVideo): PlayItem {
   return {
     fileId: video.fileId,
     label: labelOf(item, video),
-    name: code ? video.name : item.kind === "movie" ? null : split(video.path)[0],
+    name: code ? video.name : item.film ? null : split(video.path)[0],
     path: video.path,
     resume: video.resume,
   };

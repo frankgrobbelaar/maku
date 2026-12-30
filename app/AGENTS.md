@@ -74,10 +74,14 @@ and [../CLAUDE.md](../CLAUDE.md).
   the video or episode before and after it at its foot, in the order the page lists them. The
   picture of an episode not yet watched is blurred till asked too (`DialogPicture`'s `spoiler`),
   when the engine says it's from the episode (`source` "episode", from `Maku-Picture`).
-- Lists of titles group them by type through `components/title-groups.tsx`: series, then movies
-  (`KIND_ORDER` in `lib/kinds.ts`), and the Library's shelf puts collections first. The orders that
-  look across types ("Recently added", "Most missing") list everything together. A collection is a
-  franchise to the engine (`useFranchises`); the UI always calls it a collection.
+- Lists of titles group them by type through `components/title-groups.tsx`: series, then movies,
+  then specials (`KIND_ORDER` in `lib/kinds.ts`), and the Library's shelf puts collections first.
+  The orders that look across types ("Recently added", "Most missing") list everything together.
+  A collection is a franchise to the engine (`useFranchises`); the UI always calls it a
+  collection. What a title is (`kind`) and whether it's one video (`film`) are two things: a
+  special that's a title of its own is one video, as a film is, with no episodes. Words for one
+  video ("Released", "Its file", "The special" in Continue watching, a card without a count)
+  follow `film`, never `kind === "movie"`.
 - Home is the library in numbers, Continue watching and what needs the owner. The series and
   films are the Library's (`features/library/`, right under Home in the nav rail): the shelf, its
   search and order kept in its address (`?q=`, `?sort=`, so Home's "Most missing first" opens

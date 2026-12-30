@@ -8,6 +8,23 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+### Changed
+- Specials have a folder of their own. Tidy up files a special that's a title of its own, a
+  single video, under `Specials\`, beside `Movies\` and named as a film is, so it's never among
+  the films. A show's own specials stay in its Season 00, and what comes in episodes is filed as
+  any show is, under `TV\`: each folder holds shows or single videos, never both, the way media
+  server apps read a library. Tidy up proposes the moves; nothing moves until you apply them.
+
+### Fixed
+- A series' special that TMDB lists among its films was called a movie: it sat with the films in
+  the Library, and Tidy up filed it under `Movies\`. TMDB has no word for such a special, so Maku
+  goes by how you keep it: a film found for a video kept among a series' specials, or in the
+  library's `Specials` folder, is a special, with the specials in the Library, and its page still
+  reads as a one-video title's does. On "Which title is this?", "Special or extra" calls a film a
+  special, and "Movie" calls it a movie again. After this update the next scan looks your films
+  up again to tell which are specials; one already moved under `Movies\` stays a movie until you
+  say otherwise ("Change match…" in its menu, then "Special or extra").
+
 ## 1.9.0 - 2026-12-30
 
 ### Added

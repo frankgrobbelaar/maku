@@ -276,4 +276,15 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     """
     ALTER TABLE files ADD COLUMN part INTEGER;
     """,
+    # 6. A special that's a title of its own is called one, and filed among the specials, never
+    #    the films. TMDB lists it among its films and has no word for it, so Maku keeps its own
+    #    (`special`, on a title whose `kind` stays the film it is): set when the film is found as
+    #    one of a series' specials, or kept among the library's, and by the owner's word. The
+    #    films matched before are looked up again by the next scan, so the ones kept among a
+    #    series' specials are found as specials; the owner's own choices stay.
+    """
+    ALTER TABLE titles ADD COLUMN special INTEGER NOT NULL DEFAULT 0 CHECK (special IN (0, 1));
+    UPDATE files SET identified_at = NULL
+        WHERE pinned = 0 AND title_id IN (SELECT id FROM titles WHERE tmdb_type = 'movie');
+    """,
 )

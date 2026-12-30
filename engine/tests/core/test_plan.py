@@ -4,6 +4,7 @@ from datetime import date
 from fractions import Fraction
 from pathlib import PureWindowsPath
 
+from maku.core.catalog import TitleKind
 from maku.core.copies import Copy
 from maku.core.media import Audio, MediaInfo, Subtitle, Video
 from maku.core.pieces import Story
@@ -324,6 +325,21 @@ def test_each_file_goes_under_its_own_library_folder():
         r"F:\More videos\TV\The Harbour Line (2019)\Season 01"
         r"\The Harbour Line (2019) - S01E01 - Pilot.mkv",
     ]
+
+
+def test_a_special_goes_among_the_specials_never_among_the_films():
+    special = MovieOf("Quiet Hours: Fog Bound", 2017, kind=TitleKind.SPECIAL)
+    fog = "Quiet Hours - Fog Bound (2017)"
+    files = [
+        placed(rf"Movies\{fog}\{fog}.mkv", special),
+        placed(r"Movies\Starfall - Ascent (2015)\Starfall - Ascent (2015).mkv", ASCENT),
+    ]
+
+    changes = plan_tidy(files, LIBRARY, day=DAY).changes
+
+    assert [(c.kind, str(c.target.relative_to(LIBRARY))) for c in changes] == [
+        (ChangeKind.MOVE, rf"Specials\{fog}\{fog}.mkv"),
+    ]  # the film is where it belongs already
 
 
 def test_a_file_holding_more_episodes_isnt_a_copy_of_one_holding_fewer():

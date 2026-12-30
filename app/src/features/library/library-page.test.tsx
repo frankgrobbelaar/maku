@@ -38,6 +38,7 @@ const FOLDER = {
 const HARBOUR_LINE: TitleSummary = {
   id: 1,
   kind: "series",
+  film: false,
   name: "The Harbour Line",
   year: 2004,
   released: "2004-09-22",
@@ -66,6 +67,7 @@ const STARFALL: TitleSummary = {
   ...HARBOUR_LINE,
   id: 3,
   kind: "movie",
+  film: true,
   name: "Starfall",
   year: 2014,
   released: "2014-11-07",
@@ -276,6 +278,19 @@ describe("LibraryPage", () => {
       "Series 1",
       "Movies 1",
     ]);
+  });
+
+  it("keeps a special that's a title of its own among the specials, not the films", async () => {
+    // TMDB lists it among its films, with no episodes: the card says what it is and its year,
+    // as a film's does.
+    const special: TitleSummary = { ...NORTHWIND, id: 7, kind: "special", name: "Fog Bound" };
+    engineWith({ "/franchises": [franchiseOf([special]), franchiseOf([NORTHWIND])] });
+    renderLibrary();
+
+    const headings = await screen.findAllByRole("heading", { level: 3 });
+
+    expect(headings.map((heading) => heading.textContent)).toEqual(["Movies 1", "Specials 1"]);
+    expect(screen.getByText("Special · 2009")).toBeInTheDocument();
   });
 
   it("finds a collection by its name or any of its films', and says when nothing is", async () => {

@@ -120,9 +120,10 @@ _LIBRARY_COLUMNS = (
 )
 
 
+# `{kind}` is what a title is called: `_kind` says how these records tell.
 _LIBRARY = (
     "SELECT d.path, f.path, f.size, f.found_at, f.gone_at, f.probed_at, f.duration,"
-    " f.width, f.height, f.codec, f.problem, t.name, t.kind, f.season, f.episode, f.matched"
+    " f.width, f.height, f.codec, f.problem, t.name, {kind}, f.season, f.episode, f.matched"
     " FROM files AS f JOIN folders AS d ON d.id = f.folder_id"
     " LEFT JOIN titles AS t ON t.id = f.title_id ORDER BY f.path"
 )
@@ -138,7 +139,8 @@ def _library_csv(conn: sqlite3.Connection) -> str | None:
     if not _has_table(conn, "files"):
         return None
     # A database from before identification has no titles: those columns stay empty.
-    rows = conn.execute(_LIBRARY if _has_table(conn, "titles") else _LIBRARY_BEFORE_TITLES)
+    known = _has_table(conn, "titles")
+    rows = conn.execute(_LIBRARY.format(kind=_kind(conn)) if known else _LIBRARY_BEFORE_TITLES)
     text = io.StringIO()
     writer = csv.writer(text)
     writer.writerow(_LIBRARY_COLUMNS)
@@ -154,7 +156,7 @@ def _links_csv(conn: sqlite3.Connection) -> str | None:
     if not _has_table(conn, "title_links"):
         return None
     rows = conn.execute(
-        "SELECT t.name, t.kind, t.year, l.name, l.url FROM title_links AS l"
+        f"SELECT t.name, {_kind(conn)}, t.year, l.name, l.url FROM title_links AS l"  # noqa: S608 - Maku's own SQL
         " JOIN titles AS t ON t.id = l.title_id ORDER BY t.name, t.id, l.position"
     )
     text = io.StringIO()
@@ -162,6 +164,15 @@ def _links_csv(conn: sqlite3.Connection) -> str | None:
     writer.writerow(_LINKS_COLUMNS)
     writer.writerows(tuple(row) for row in rows)
     return text.getvalue()
+
+
+def _kind(conn: sqlite3.Connection) -> str:
+    """What a title `t` is called, in SQL: a film kept as a special is a special. Records an
+    older Maku left, which the export takes as they are, have no word for one."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(titles)")}
+    return (
+        "CASE WHEN t.special THEN 'special' ELSE t.kind END" if "special" in columns else "t.kind"
+    )
 
 
 def _has_table(conn: sqlite3.Connection, name: str) -> bool:

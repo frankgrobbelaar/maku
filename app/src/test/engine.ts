@@ -178,6 +178,7 @@ export function franchiseOf(titles: TitleSummary[], name?: string): FranchiseSum
     kinds: {
       series: count("series"),
       movie: count("movie"),
+      special: count("special"),
     },
     hasPoster: lead.hasPoster,
     airing: titles.some((title) => title.airing),

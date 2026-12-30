@@ -272,7 +272,7 @@ function MissingDetails(props: {
             <Facts
               facts={[
                 ["Studio", title.studio],
-                ["Status", statusWords(standing(title), title.kind)],
+                ["Status", statusWords(standing(title), title.kind === "movie")],
               ]}
             />
             <Genres genres={title.genres} />
@@ -382,7 +382,7 @@ function missingFacts(title: MissingTitle): string {
   return parts.join(" · ");
 }
 
-const KINDS: TitleKind[] = ["series", "movie"];
+const KINDS: TitleKind[] = ["series", "movie", "special"];
 
 /** The years a collection spans, by its films' releases: "2014 to 2021", or one year. */
 function years(franchise: FranchiseSummary): string | null {

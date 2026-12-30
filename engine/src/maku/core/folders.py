@@ -404,6 +404,13 @@ def season_of_folder(folder: str) -> int | None:
     return season.number if season is not None and season.show is None else None
 
 
+def among_specials(path: PurePath) -> bool:
+    """Whether a video is kept as a special that's a title of its own: in its title's folder
+    inside a folder of specials ("Specials\\Quiet Hours - Fog Bound (2017)\\…"), which is where
+    Maku files one."""
+    return _SPECIALS_FOLDER.match(path.parent.parent.name) is not None
+
+
 def is_season_folder(folder: PurePath) -> bool:
     """Whether a folder is a season's (or the specials') inside its show's: "Season 02",
     "Specials", and "S01 First Harvest", which could be a title of its own anywhere else. "2"

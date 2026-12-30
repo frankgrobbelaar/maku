@@ -1,7 +1,7 @@
 import { ExternalLink, Pencil, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { TitleKind, TitleLink, TitleStatus } from "@/lib/engine";
+import type { TitleLink, TitleStatus } from "@/lib/engine";
 import { clockLength } from "@/lib/format";
 import { openLink, openTmdbPage } from "@/lib/links";
 import { cn } from "@/lib/utils";
@@ -122,10 +122,11 @@ const STATUS: Record<TitleStatus, string> = {
   paused: "On a break",
 };
 
-/** Where a title stands, in words: a film that's out is just out. */
-export function statusWords(status: TitleStatus | null, kind: TitleKind): string | null {
+/** Where a title stands, in words: a film that's out is just out, and so is anything that's one
+ * video as a film is (`film`: a special with no episodes). */
+export function statusWords(status: TitleStatus | null, film: boolean): string | null {
   if (status === null) return null;
-  if (kind === "movie" && status === "finished") return "Out";
+  if (film && status === "finished") return "Out";
   return STATUS[status];
 }
 
@@ -133,20 +134,20 @@ export function statusWords(status: TitleStatus | null, kind: TitleKind): string
 export function airedWords(
   started: string | null,
   ended: string | null,
-  kind: TitleKind,
+  film: boolean,
   airing: boolean,
 ): string | null {
   if (!started) return null;
-  if (kind === "movie") return day(started);
+  if (film) return day(started);
   if (airing) return `Since ${month(started)}`;
   if (!ended || month(ended) === month(started)) return month(started);
   return `${month(started)} to ${month(ended)}`;
 }
 
 /** How long it lasts: "24 min an episode", or a film's "1 h 55 min". */
-export function lengthWords(minutes: number | null, kind: TitleKind): string | null {
+export function lengthWords(minutes: number | null, film: boolean): string | null {
   if (!minutes) return null;
-  return kind === "movie" ? clockLength(minutes) : `${clockLength(minutes)} an episode`;
+  return film ? clockLength(minutes) : `${clockLength(minutes)} an episode`;
 }
 
 function month(iso: string): string {

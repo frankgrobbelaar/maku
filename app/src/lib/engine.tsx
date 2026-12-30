@@ -686,9 +686,10 @@ export function useSystem() {
 /** Tests this PC again, in the background: `test.mutate({ path: "/system/test" })`. */
 export const useTestPc = () => useEngineAction<System>(["/system"]);
 
-/** What a title is, in the words Maku shows: a TV series or a movie. A show's specials stay among
+/** What a title is, in the words Maku shows: a TV series, a movie, or a special that's a title of
+ * its own (one TMDB lists among its films, kept as a special). A show's own specials stay among
  * its episodes, in season 0. */
-export type TitleKind = "series" | "movie";
+export type TitleKind = "series" | "movie" | "special";
 
 /** The orders a list of titles can take; release date is the default everywhere. */
 export type TitleSort = "released" | "name" | "added" | "missing";
@@ -697,6 +698,8 @@ export type TitleSort = "released" | "name" | "added" | "missing";
 export interface TitleSummary {
   id: number;
   kind: TitleKind;
+  /** One video, with no episodes: a film, or a special TMDB keeps as one. */
+  film: boolean;
   name: string;
   year: number | null;
   /** The first episode, or the film's release (ISO date): lists sort by it. */
@@ -945,6 +948,8 @@ export interface Continuing {
   titleId: number;
   title: string;
   kind: TitleKind;
+  /** One video, with no episodes: a film, or a special TMDB keeps as one. */
+  film: boolean;
   hasPoster: boolean;
   playedAt: string;
   /** The one after the last seen, rather than one stopped part way. */

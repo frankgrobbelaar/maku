@@ -114,7 +114,7 @@ def test_a_franchise_gathers_the_films_of_a_collection(
     ]
     starfall = found[0]
     assert starfall["id"] == starfall["titles"][0]["id"]  # led by its first film
-    assert starfall["kinds"] == {"series": 0, "movie": 2}
+    assert starfall["kinds"] == {"series": 0, "movie": 2, "special": 0}
     assert (starfall["released"], starfall["files"]) == ("2008-05-02", 2)
 
 

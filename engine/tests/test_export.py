@@ -177,6 +177,65 @@ def test_the_library_list_says_what_each_video_is(
     ) == ("Glass Orchard", "series", "1", "1", "sure")
 
 
+def _kinds(archive: Path, name: str) -> list[str]:
+    """The kind each row of one of the export's lists gives."""
+    with zipfile.ZipFile(archive) as zipped:
+        rows = csv.DictReader(io.StringIO(zipped.read(name).decode("utf-8-sig")))
+        return [row["kind"] for row in rows if row["title"] == "Northern Lights"]
+
+
+def test_the_lists_call_a_special_what_it_is(
+    paths: DataPaths, conn: sqlite3.Connection, videos: Path
+):
+    folder = add_folder(conn, videos, now=NOW)
+    find_files(conn, folder, stamp=NOW.isoformat())
+    with conn:
+        conn.execute(
+            """INSERT INTO titles (id, kind, special, name, year, tmdb_type, tmdb_id)
+               VALUES (1, 'movie', 1, 'Northern Lights', 2004, 'movie', 7202)"""
+        )
+        conn.execute(
+            "UPDATE files SET title_id = 1, matched = 'sure' WHERE path LIKE '%Northern Lights%'"
+        )
+        conn.execute(
+            """INSERT INTO title_links (title_id, position, name, url)
+               VALUES (1, 0, 'Its page', 'https://example.org/northern-lights')"""
+        )
+
+    archive = export_data(paths, paths.root.parent / "exports", now=NOW)
+
+    assert archive is not None
+    assert (_kinds(archive, "library.csv"), _kinds(archive, "links.csv")) == (
+        ["special"],
+        ["special"],
+    )
+
+
+def test_records_from_before_maku_told_specials_apart_still_export(paths: DataPaths):
+    # The export takes the records as they are: an older Maku's, never opened by this one, have
+    # no word for a special.
+    with closing(db.connect(paths.database)) as conn:
+        conn.executescript("".join(f"BEGIN;{sql}COMMIT;" for sql in MIGRATIONS[:5]))
+        conn.execute("PRAGMA user_version = 5")
+        conn.execute("INSERT INTO folders (path, added_at) VALUES ('D:/Videos', 'then')")
+        conn.execute("INSERT INTO titles (id, kind, name) VALUES (1, 'movie', 'Northern Lights')")
+        conn.execute(
+            """INSERT INTO files (folder_id, path, size, modified, found_at, seen_at, matched,
+                                  title_id)
+               VALUES (1, 'D:/Videos/Northern Lights.mkv', 1, 1, 'then', 'then', 'sure', 1)"""
+        )
+        conn.execute(
+            """INSERT INTO title_links (title_id, position, name, url)
+               VALUES (1, 0, 'Its page', 'https://example.org/northern-lights')"""
+        )
+        conn.commit()
+
+    archive = export_data(paths, paths.root.parent / "exports", now=NOW)
+
+    assert archive is not None
+    assert (_kinds(archive, "library.csv"), _kinds(archive, "links.csv")) == (["movie"], ["movie"])
+
+
 def test_a_second_export_on_the_same_day_keeps_both(paths: DataPaths, tmp_path: Path):
     _library_with_one_setting(paths)
 

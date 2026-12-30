@@ -44,6 +44,7 @@ const FOLDER = {
 const HARBOUR_LINE: TitleSummary = {
   id: 1,
   kind: "series",
+  film: false,
   name: "The Harbour Line",
   year: 2004,
   released: "2004-09-22",
@@ -72,6 +73,7 @@ const STARFALL: TitleSummary = {
   ...HARBOUR_LINE,
   id: 3,
   kind: "movie",
+  film: true,
   name: "Starfall",
   year: 2014,
   released: "2014-11-07",
@@ -315,6 +317,7 @@ describe("HomePage", () => {
       titleId: 2,
       title: "Glass Orchard",
       kind: "series",
+      film: false,
       hasPoster: false,
       playedAt: "2026-10-18T10:00:00+00:00",
       upNext: false,
@@ -346,17 +349,31 @@ describe("HomePage", () => {
       titleId: 3,
       title: "Starfall",
       kind: "movie",
+      film: true,
       upNext: true,
       video: { ...stopped.video, fileId: 20, season: null, episode: null, resume: null },
       following: [],
     };
-    let going = [stopped, next];
+    // A special that's a title of its own: one video, as a film is.
+    const special: Continuing = {
+      ...next,
+      titleId: 4,
+      title: "Quiet Hours: Fog Bound",
+      kind: "special",
+      video: {
+        ...next.video,
+        fileId: 21,
+        name: null,
+        path: "D:\\Videos\\Specials\\Fog Bound (2017)\\Fog Bound (2017).mkv",
+      },
+    };
+    let going = [stopped, next, special];
     const fetch = engineWith({
       "/folders": [FOLDER],
       "/library": { ...NO_LIBRARY, folders: 1, files: 3, size: 407_000_000, sd: 3 },
       "/continue": () => going,
       "DELETE /continue/3": () => {
-        going = [stopped];
+        going = [stopped, special];
         return null;
       },
       "POST /player": {
@@ -375,7 +392,13 @@ describe("HomePage", () => {
     renderHome(READY);
 
     const shelf = await screen.findByRole("region", { name: "Continue watching" });
-    const [first, second] = within(shelf).getAllByRole("listitem") as [HTMLElement, HTMLElement];
+    const [first, second, third] = within(shelf).getAllByRole("listitem") as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    expect(third).toHaveTextContent("The special");
+    expect(third).not.toHaveTextContent("Fog Bound (2017).mkv");
     expect(first).toHaveTextContent("Glass Orchard");
     expect(first).toHaveTextContent("S01E02 · The Night Ferry");
     expect(first).toHaveTextContent("14 min left");
@@ -399,7 +422,7 @@ describe("HomePage", () => {
       key: "Enter",
     });
     (await screen.findByRole("menuitem", { name: "Remove from Continue watching" })).click();
-    await waitFor(() => expect(within(shelf).getAllByRole("listitem")).toHaveLength(1));
+    await waitFor(() => expect(within(shelf).getAllByRole("listitem")).toHaveLength(2));
     expect(sent(fetch, "DELETE", "/continue/3")).toHaveLength(1);
   });
 

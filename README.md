@@ -73,8 +73,9 @@ or name, and a video by its file's name.
 ### 3. Tidy up
 
 Maku files everything in the layout media server apps read, `TV\Show (Year)\Season 01\…` and
-`Movies\Title (Year)\…`, with subtitles moving alongside. It proposes the changes title by title;
-nothing moves until you apply them, and History undoes any of it.
+`Movies\Title (Year)\…`, with subtitles moving alongside. A special that's a title of its own,
+a single video, has a folder under `Specials\`, so it never ends up among the films. It proposes
+the changes title by title; nothing moves until you apply them, and History undoes any of it.
 
 ![Tidy up: what Maku proposes, a title at a time](docs/readme/tidy.png)
 

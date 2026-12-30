@@ -181,9 +181,15 @@ own titles then put right what a release counts its own way (`maku/core/own_titl
 kept list can't place has the show's list asked for again once; one TMDB still doesn't list waits.
 A special goes into its show's season 0 by its number there or by its own name ("Special 05 - The
 Night Train"), several in one file too; one the list doesn't name is looked up by its own name, and
-placed only when TMDB keeps it as a film or a one-off show. Without a TMDB key nothing is looked
-up: the videos are read and wait, and the scan's note says Maku needs the key (`NoKeyError`). The
-films TMDB keeps in one collection make a
+placed only when TMDB keeps it as a film or a one-off show. TMDB has no word for a special that's
+a title of its own: it lists one among its films. So Maku calls a film a special when it's kept
+as one (`titles.special`, set as a file is placed; `titles.kind_of` says what a title is called,
+and the records keep it as the film it is): found for a file kept among a series' specials, kept
+in the library's own `Specials` folder (`among_specials` in `maku/core/folders.py`), or called so
+by the owner on "Which title is this?" ("Special or extra"; "Movie" calls it a movie again). It's
+one video with no episodes, as a film is (`titles.is_film`, the API's `film`). Without a TMDB key
+nothing is looked up: the videos are read and wait, and the scan's note says Maku needs the key
+(`NoKeyError`). The films TMDB keeps in one collection make a
 franchise (`maku/core/franchise.py`; the app says "collection"), named as TMDB names the
 collection: the Library shows a collection of several films as one card with its own page, and a
 series always stands alone, as TMDB ties no show to another. The rest of each collection, its
@@ -239,7 +245,10 @@ ffmpeg is offered for download again. Scans only look; nothing in the folders ch
 Tidying up (`maku/tidy.py`) proposes where every identified video goes: clean names, in the
 layout media server apps read, under its own library folder (`maku/core/plan.py` and
 `maku/core/naming.py`): `TV\The Harbour Line (2019)\Season 01\The Harbour Line (2019) - S01E01 -
-Pilot.mkv` and `Movies\Starfall (2008)\Starfall (2008).mkv`. Each title's changes go together,
+Pilot.mkv` and `Movies\Starfall (2008)\Starfall (2008).mkv`. What comes in episodes goes under `TV`,
+and a title that's one video under its kind's folder, `Movies` or `Specials`
+(`Specials\Quiet Hours - Fog Bound (2017)\…`), so a special is never among the films and each
+folder holds one shape of title. Each title's changes go together,
 with copies of one episode compared and all but the best set aside in a "Maku quarantine" folder
 on the same drive. Copies are files of one title's same episode (a file holding two episodes isn't
 a copy of one) or of one film; a film, an episode or a special in parts (CD1 and CD2, "Part 1" and

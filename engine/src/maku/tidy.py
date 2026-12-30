@@ -52,7 +52,7 @@ from maku.core.plan import (
 from maku.core.report import GAP_ANALYSIS_FILE
 from maku.preferences import names_kept
 from maku.reports import write_reports
-from maku.titles import is_film, pieces, story_of
+from maku.titles import is_film, kind_of, pieces, story_of
 
 type Category = Literal["rename", "mixed", "duplicate"]
 
@@ -503,7 +503,7 @@ def _videos(conn: sqlite3.Connection) -> tuple[list[_Video], list[tuple[Path, st
     """Every identified video with what it is, and the ones Maku can't file, with why."""
     rows = conn.execute(
         f"""SELECT f.id, f.path, f.probe, f.problem, f.season, f.episode, f.episode_end,
-                  t.id AS title_id, t.name, t.year, t.kind, t.tmdb_type, t.minutes,
+                  t.id AS title_id, t.name, t.year, t.kind, t.special, t.tmdb_type, t.minutes,
                   e.name AS episode_name, e.minutes AS episode_minutes, d.path AS root,
                   {_BUSY} AS busy
            FROM files AS f
@@ -579,8 +579,11 @@ def _videos(conn: sqlite3.Connection) -> tuple[list[_Video], list[tuple[Path, st
 
 
 def _identity(row: sqlite3.Row, part: int | None) -> Identity | None:
+    """What a video is, for filing. A title that's one video goes under its kind's folder, so a
+    special is never among the films; what comes in episodes is filed as a show."""
     if is_film(row):
-        return MovieOf(row["name"], row["year"], part=part, title_id=row["title_id"])
+        kind = kind_of(row)
+        return MovieOf(row["name"], row["year"], part=part, title_id=row["title_id"], kind=kind)
     if row["season"] is None or row["episode"] is None:
         return None  # a special or extra Maku couldn't number
     named = row["episode_name"] and not _PLACEHOLDER.match(row["episode_name"])

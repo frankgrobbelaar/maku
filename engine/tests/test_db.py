@@ -98,6 +98,43 @@ def test_films_and_specials_the_owner_didnt_match_are_looked_up_again(tmp_path: 
         }
 
 
+def test_films_the_owner_didnt_match_are_looked_up_again_to_tell_the_specials(tmp_path: Path):
+    # A film found as one of a series' specials is called a special (6): the films matched before
+    # are looked up again, so the ones kept among a series' specials are found as specials.
+    with closing(db.connect(tmp_path / "maku.db")) as conn:
+        conn.executescript("".join(f"BEGIN;{sql}COMMIT;" for sql in MIGRATIONS[:5]))
+        conn.execute("PRAGMA user_version = 5")
+        conn.execute("INSERT INTO folders (path, added_at) VALUES ('D:/Videos', 'then')")
+        conn.execute(
+            """INSERT INTO titles (id, kind, name, tmdb_type, tmdb_id)
+               VALUES (1, 'series', 'Quiet Hours', 'tv', 4103),
+                      (2, 'movie', 'Quiet Hours: Fog Bound', 'movie', 7301)"""
+        )
+        for name, pinned, title, season, episode in [
+            ("an episode", 0, 1, 1, 5),
+            ("its show's special", 0, 1, 0, 2),
+            ("a film", 0, 2, None, None),
+            ("a film the owner chose", 1, 2, None, None),
+        ]:
+            conn.execute(
+                """INSERT INTO files (folder_id, path, size, modified, found_at, seen_at, matched,
+                                      pinned, title_id, season, episode, identified_at)
+                   VALUES (1, ?, 1, 1, 'then', 'then', 'sure', ?, ?, ?, ?, 'then')""",
+                (name, pinned, title, season, episode),
+            )
+        conn.commit()
+
+        db.migrate(conn)
+
+        again = conn.execute("SELECT path FROM files WHERE identified_at IS NULL").fetchall()
+        assert {row["path"] for row in again} == {"a film"}
+        called = conn.execute("SELECT name, special FROM titles ORDER BY id").fetchall()
+        assert [tuple(row) for row in called] == [
+            ("Quiet Hours", 0),
+            ("Quiet Hours: Fog Bound", 0),  # till it's found as a special, or the owner says so
+        ]
+
+
 def test_a_failing_migration_changes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     broken = "CREATE TABLE half_done (id INTEGER); THIS IS NOT SQL;"
     monkeypatch.setattr(db, "MIGRATIONS", (*MIGRATIONS, broken))

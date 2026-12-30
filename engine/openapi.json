@@ -4664,6 +4664,10 @@
           "kind": {
             "$ref": "#/components/schemas/TitleKind"
           },
+          "film": {
+            "type": "boolean",
+            "title": "Film"
+          },
           "hasPoster": {
             "type": "boolean",
             "title": "Hasposter"
@@ -4692,6 +4696,7 @@
           "titleId",
           "title",
           "kind",
+          "film",
           "hasPoster",
           "playedAt",
           "upNext",
@@ -6737,12 +6742,17 @@
           "movie": {
             "type": "integer",
             "title": "Movie"
+          },
+          "special": {
+            "type": "integer",
+            "title": "Special"
           }
         },
         "type": "object",
         "required": [
           "series",
-          "movie"
+          "movie",
+          "special"
         ],
         "title": "KindCounts"
       },
@@ -9585,6 +9595,10 @@
           "kind": {
             "$ref": "#/components/schemas/TitleKind"
           },
+          "film": {
+            "type": "boolean",
+            "title": "Film"
+          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -9725,6 +9739,7 @@
         "required": [
           "id",
           "kind",
+          "film",
           "name",
           "year",
           "released",
@@ -9977,10 +9992,11 @@
         "type": "string",
         "enum": [
           "series",
-          "movie"
+          "movie",
+          "special"
         ],
         "title": "TitleKind",
-        "description": "What a title is, in the words Maku shows: a TV series or a movie. A show's specials stay\namong its episodes, in season 0."
+        "description": "What a title is, in the words Maku shows: a TV series, a movie, or a special that's a\ntitle of its own. TMDB has no word for one: it lists it among its films, and Maku calls it a\nspecial when it's kept as one (`titles.special`), so the records keep it as the film it is.\nA show's specials stay among its episodes, in season 0."
       },
       "TitleLink": {
         "properties": {
@@ -10060,6 +10076,10 @@
           "kind": {
             "$ref": "#/components/schemas/TitleKind"
           },
+          "film": {
+            "type": "boolean",
+            "title": "Film"
+          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -10134,6 +10154,7 @@
         "required": [
           "id",
           "kind",
+          "film",
           "name",
           "year",
           "released",

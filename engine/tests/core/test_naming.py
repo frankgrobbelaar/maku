@@ -4,6 +4,7 @@ from pathlib import PureWindowsPath
 
 import pytest
 
+from maku.core.catalog import TitleKind
 from maku.core.naming import (
     MAX_PATH,
     PathTooLongError,
@@ -131,6 +132,30 @@ class TestMovies:
         path = movie_path(LIBRARY, "Glass Orchard: The Movie", None, extension=".mkv")
 
         assert path == LIBRARY / r"Movies\Glass Orchard - The Movie\Glass Orchard - The Movie.mkv"
+
+
+class TestSpecials:
+    """A special that's a title of its own has the specials' folder, named as a film is: never
+    among the films."""
+
+    def test_a_special_that_is_one_video_gets_its_own_folder_among_the_specials(self):
+        path = movie_path(
+            LIBRARY,
+            "Quiet Hours: Fog Bound",
+            2017,
+            extension=".mkv",
+            part=2,
+            kind=TitleKind.SPECIAL,
+        )
+
+        assert path == LIBRARY / (
+            r"Specials\Quiet Hours - Fog Bound (2017)\Quiet Hours - Fog Bound (2017) - pt2.mkv"
+        )
+
+    def test_a_film_keeps_the_films_folder(self):
+        film = movie_path(LIBRARY, "Northern Lights", 2004, extension=".mkv", kind=TitleKind.MOVIE)
+
+        assert film == LIBRARY / r"Movies\Northern Lights (2004)\Northern Lights (2004).mkv"
 
 
 class TestSafeNames:

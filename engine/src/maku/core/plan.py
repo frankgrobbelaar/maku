@@ -11,6 +11,7 @@ from datetime import date
 from enum import StrEnum
 from pathlib import PurePath
 
+from maku.core.catalog import TitleKind
 from maku.core.copies import Copy, choose_copy
 from maku.core.extensions import is_subtitle, is_video
 from maku.core.library import QUARANTINE_FOLDER, skipped_folder
@@ -40,6 +41,7 @@ class MovieOf:
     year: int | None
     part: int | None = None  # one part of a film that comes in several files (CD1, CD2)
     title_id: int | None = None
+    kind: TitleKind = TitleKind.MOVIE  # a special that's a title of its own is filed as a film is
 
 
 type Identity = EpisodeOf | MovieOf
@@ -307,7 +309,12 @@ def _target(placed: PlacedFile, library: PurePath) -> PurePath:
             )
         case MovieOf() as movie:
             return movie_path(
-                library, movie.title, movie.year, extension=extension, part=movie.part
+                library,
+                movie.title,
+                movie.year,
+                extension=extension,
+                part=movie.part,
+                kind=movie.kind,
             )
 
 

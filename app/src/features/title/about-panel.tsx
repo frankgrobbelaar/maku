@@ -21,11 +21,11 @@ export function AboutPanel({ title }: { title: TitleDetail }) {
   const facts: [string, ReactNode][] = [
     ["Studio", about.studio],
     [
-      title.kind === "movie" ? "Released" : "Aired",
-      airedWords(about.started, about.ended, title.kind, title.airing),
+      title.film ? "Released" : "Aired",
+      airedWords(about.started, about.ended, title.film, title.airing),
     ],
-    ["Status", about.status === "airing" ? null : statusWords(about.status, title.kind)],
-    ["Length", lengthWords(about.minutes, title.kind)],
+    ["Status", about.status === "airing" ? null : statusWords(about.status, title.film)],
+    ["Length", lengthWords(about.minutes, title.film)],
   ];
   return (
     <Panel id="about-title" title="About">

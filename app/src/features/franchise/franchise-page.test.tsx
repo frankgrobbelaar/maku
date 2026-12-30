@@ -21,6 +21,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 const STARFALL: TitleSummary = {
   id: 7,
   kind: "movie",
+  film: true,
   name: "Starfall",
   year: 2014,
   released: "2014-11-07",
@@ -49,12 +50,22 @@ const ASCENT: TitleSummary = {
   released: "2021-12-17",
 };
 const COLLECTION = franchiseOf([STARFALL, STARFALL_II, ASCENT], "The Starfall Collection");
+/** A special TMDB lists among a collection's films: one video, kept as a special. */
+const HOLIDAY: TitleSummary = {
+  ...STARFALL,
+  id: 10,
+  kind: "special",
+  name: "Starfall: The Holiday Special",
+  year: 2019,
+  released: "2019-12-20",
+};
 
 /** A series on its own: a collection never holds one. */
 const HARBOUR_LINE: TitleSummary = {
   ...STARFALL,
   id: 3,
   kind: "series",
+  film: false,
   name: "The Harbour Line",
   year: 2019,
   released: "2019-09-12",
@@ -138,6 +149,12 @@ describe("ShelfCard", () => {
     ["a series on its own", franchiseOf([HARBOUR_LINE]), "TV series · 2019 · 24 episodes"],
     ["a film on its own", franchiseOf([STARFALL]), "Movie · 2014"],
     ["the films of a collection", COLLECTION, "Collection · 3 movies"],
+    ["a special on its own", franchiseOf([HOLIDAY]), "Special · 2019"],
+    [
+      "a collection with a special among its films",
+      franchiseOf([STARFALL, STARFALL_II, HOLIDAY], "The Starfall Collection"),
+      "Collection · 2 movies · 1 special",
+    ],
     [
       "an older record's series with its film",
       franchiseOf([HARBOUR_LINE, STARFALL]),
@@ -173,6 +190,22 @@ describe("FranchisePage", () => {
       expect.stringContaining("Movie · 2021"),
     ]);
     expect(fetch.mock.calls.some(([input]) => String(input).endsWith("?sort=released"))).toBe(true);
+  });
+
+  it("keeps a special apart from a collection's films", async () => {
+    fakeEngine({
+      "/franchises/7": franchiseOf([STARFALL, STARFALL_II, HOLIDAY], "The Starfall Collection"),
+    });
+    renderWithEngine(<FranchisePage />, "/franchises/7");
+
+    expect(await screen.findByText("2014 to 2019 · 2 movies · 1 special")).toBeInTheDocument();
+    expect(screen.getByText("3 titles · by type, oldest release first")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(["Movies 2", "Specials 1"]);
+    expect(screen.getByRole("link", { name: /Holiday Special/ })).toHaveTextContent(
+      "Special · 2019",
+    );
   });
 
   it("calls them titles, by type, where an older record mixes a series in", async () => {

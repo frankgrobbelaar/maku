@@ -41,6 +41,7 @@ class Continuing(ApiModel):
     title_id: int
     title: str
     kind: TitleKind
+    film: bool  # one video, with no episodes: a film, or a special TMDB keeps as one
     has_poster: bool
     played_at: str
     up_next: bool  # the one after the last seen, rather than one stopped part way
@@ -68,6 +69,7 @@ def continue_watching(conn: Database) -> list[Continuing]:
             title_id=going.title_id,
             title=going.title,
             kind=going.kind,
+            film=going.film,
             has_poster=artwork.poster_address(going.poster) is not None,
             played_at=going.played_at,
             up_next=going.up_next,

@@ -27,7 +27,7 @@ from maku.cache import Cache
 from maku.catalog import Catalog, NoKeyError, search_order
 from maku.config import DataPaths
 from maku.core.catalog import Entry, Episode, Film, Media, Show, TitleKind, entry_id, tmdb_of
-from maku.core.folders import list_number
+from maku.core.folders import among_specials, list_number
 from maku.core.gaps import has_aired
 from maku.core.identify import (
     CLEAR,
@@ -142,6 +142,7 @@ class _Home:
     show: Show | None = None
     film: bool = False  # the title is a film: a file is the whole of it
     fresh: bool = False  # the show's episode list was asked of TMDB just now
+    special: bool = False  # the film was found as one of a series' specials: it's called one
 
 
 @dataclass(frozen=True)
@@ -797,6 +798,9 @@ class Identifier:
                 placing.append((others[0], own, chosen.kinds[file_id]))
                 pieces[chosen.other] = 3 - chosen.part
         stamp = self._now().isoformat()
+        named = _facts(conn, [file_id])  # the owner's file, as its own name reads
+        had = conn.execute("SELECT title_id FROM files WHERE id = ?", (file_id,)).fetchone()
+        joined = had is None or had["title_id"] != home.title_id
         with conn:
             for facts, where, as_kind in placing:
                 conn.execute(
@@ -807,7 +811,7 @@ class Identifier:
                     (
                         home.title_id,
                         entry.id,
-                        where.season if where else (0 if as_kind is Kind.SPECIAL else None),
+                        where.season if where else _extras_season(as_kind, home),
                         where.episode if where else None,
                         where.last if where else None,
                         pieces.get(facts.id),
@@ -815,6 +819,8 @@ class Identifier:
                         facts.id,
                     ),
                 )
+            if home.film and named:
+                _call(conn, home, chosen.kinds[file_id], named[0], joined=joined)
             for unplaced in worked.unfit:  # one placed before (in a title changed whole) waits now
                 conn.execute(
                     """UPDATE files SET title_id = NULL, season = NULL, episode = NULL,
@@ -1159,7 +1165,8 @@ class Identifier:
         home = self._title_for(conn, entry, tmdb)
         if home is None:
             return {}
-        if home.film:
+        if home.film:  # TMDB has no word for a special that's a film: Maku keeps its own
+            home = replace(home, special=True)
             return {facts.id: _Settled(best, home, ranked) for facts in held}
         found: dict[int, _Settled] = {}
         for facts in held:
@@ -1660,6 +1667,32 @@ def _of_its_own(
     return ids <= (counted_on(beside, show, names) if called else run_on(beside))
 
 
+def _call(
+    conn: sqlite3.Connection, home: _Home, said: Kind, facts: FileFacts, *, joined: bool
+) -> None:
+    """What the owner's choice makes of a film, by what they say their file is: "Special or
+    extra" calls the film a special, unless the file is an extra by its own name (a film's
+    trailer is no special); "Movie", said of a video the film had already, calls it a movie
+    again. A video that joins the film (`joined`) as a movie leaves it what it is, but for one
+    kept among the library's specials, which makes it one as Maku's own finds do. Part of the
+    caller's transaction."""
+    special: int | None = None
+    if said is Kind.SPECIAL and facts.parsed.kind is not Kind.EXTRA:
+        special = 1
+    elif said is Kind.MOVIE and not joined:
+        special = 0
+    elif said is Kind.MOVIE and among_specials(facts.path):
+        special = 1
+    if special is not None:
+        conn.execute("UPDATE titles SET special = ? WHERE id = ?", (special, home.title_id))
+
+
+def _extras_season(as_kind: Kind, home: _Home) -> int | None:
+    """The season of a file with no place in its title's list: a show's extra is one of its
+    specials (season 0); a film's file is the whole of it, whatever the owner calls it."""
+    return 0 if as_kind is Kind.SPECIAL and not home.film else None
+
+
 def _as_chosen(facts: FileFacts, entry: Entry, kind: Kind) -> FileFacts:
     """A file as the kind the owner says it is: a film's part ("The Harbour Line - Part 2") as an
     episode of the series called so is its second."""
@@ -1887,10 +1920,11 @@ def _mark_unlookable(
 
 
 def _place(conn: sqlite3.Connection, facts: FileFacts, found: _Settled, stamp: str) -> None:
-    """A file matched surely: its title, entry and place there (none for a film). Part of the
-    caller's transaction."""
-    where = found.where
-    conn.execute(
+    """A file matched surely: its title, entry and place there (none for a film). A film it was
+    found as while kept as a special (one of a series', or among the library's own, where Maku
+    files one) is called a special from then on. Part of the caller's transaction."""
+    where, home = found.where, found.home
+    placed = conn.execute(
         """UPDATE files SET title_id = ?, entry_id = ?, season = ?, episode = ?,
                   episode_end = ?, part = NULL, matched = 'sure', confidence = ?, guesses = ?,
                   identified_at = ?
@@ -1906,7 +1940,9 @@ def _place(conn: sqlite3.Connection, facts: FileFacts, found: _Settled, stamp: s
             stamp,
             facts.id,
         ),
-    )
+    ).rowcount
+    if placed and home.film and (home.special or among_specials(facts.path)):
+        conn.execute("UPDATE titles SET special = 1 WHERE id = ?", (home.title_id,))
 
 
 def _mark_unsure(

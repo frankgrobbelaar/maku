@@ -80,6 +80,7 @@ function renderScan(engine: EngineStatus = READY) {
 const HARBOUR_LINE: TitleSummary = {
   id: 1,
   kind: "series",
+  film: false,
   name: "The Harbour Line",
   year: 2014,
   released: "2014-04-26",
@@ -97,6 +98,7 @@ const STARFALL: TitleSummary = {
   ...HARBOUR_LINE,
   id: 2,
   kind: "movie",
+  film: true,
   name: "Starfall",
   year: 2001,
   released: "2001-09-01",

@@ -20,11 +20,14 @@ IMAGES = "https://image.tmdb.org/t/p"  # TMDB's image server: a size and a path 
 
 
 class TitleKind(StrEnum):
-    """What a title is, in the words Maku shows: a TV series or a movie. A show's specials stay
-    among its episodes, in season 0."""
+    """What a title is, in the words Maku shows: a TV series, a movie, or a special that's a
+    title of its own. TMDB has no word for one: it lists it among its films, and Maku calls it a
+    special when it's kept as one (`titles.special`), so the records keep it as the film it is.
+    A show's specials stay among its episodes, in season 0."""
 
     SERIES = "series"
     MOVIE = "movie"
+    SPECIAL = "special"
 
 
 # Where a title stands, in Maku's words: its episodes are all out, more are coming, none is out

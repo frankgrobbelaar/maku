@@ -44,6 +44,8 @@ class EpisodeRef(ApiModel):
 class TitleSummary(ApiModel):
     id: int
     kind: TitleKind
+    # One video, with no episodes: a film, or a special TMDB keeps as one.
+    film: bool
     name: str
     year: int | None
     released: str | None  # the first episode, or the film's release (lists sort by it)
@@ -102,6 +104,7 @@ class FranchiseRef(ApiModel):
 class KindCounts(ApiModel):
     series: int
     movie: int
+    special: int
 
 
 class FranchiseSummary(ApiModel):
@@ -429,6 +432,7 @@ def _summary(found: Title) -> TitleSummary:
     return TitleSummary(
         id=found.id,
         kind=found.kind,
+        film=found.film,
         name=found.name,
         year=found.year,
         released=found.released.isoformat() if found.released else None,

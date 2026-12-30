@@ -15,6 +15,7 @@ from typing import Literal
 
 from maku.core.catalog import TitleKind
 from maku.core.search import closeness, found, words
+from maku.titles import kind_of
 
 type Place = Literal["title", "match", "aside", "extra", "other", "reading"]
 
@@ -94,7 +95,7 @@ def search(conn: sqlite3.Connection, query: str, today: date, *, limit: int = 6)
 
 def _titles(conn: sqlite3.Connection, wanted: list[str]) -> list[TitleFound]:
     rows = conn.execute(
-        """SELECT t.id, t.name, t.kind, t.year, t.released,
+        """SELECT t.id, t.name, t.kind, t.special, t.year, t.released,
                   COALESCE(t.poster_choice, t.poster) AS poster, a.names
            FROM titles AS t LEFT JOIN entries AS a ON a.id = t.entry_id
            WHERE EXISTS (SELECT 1 FROM files AS f WHERE f.title_id = t.id AND f.gone_at IS NULL)"""
@@ -112,7 +113,7 @@ def _titles(conn: sqlite3.Connection, wanted: list[str]) -> list[TitleFound]:
                 TitleFound(
                     id=row["id"],
                     name=row["name"],
-                    kind=TitleKind(row["kind"]),
+                    kind=kind_of(row),
                     year=row["year"],
                     has_poster=row["poster"] is not None,
                     also=also,

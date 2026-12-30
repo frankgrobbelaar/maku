@@ -2,12 +2,23 @@ r"""Where a file belongs and what it's called: Plex's layout, made safe for Wind
 
 TV\The Harbour Line (2019)\Season 01\The Harbour Line (2019) - S01E01 - Pilot.mkv
 Movies\Starfall - Ascent (2015)\Starfall - Ascent (2015).mkv
+
+A special that's a title of its own has the specials' folder, named as a film is, so it's never
+among the films:
+
+Specials\Quiet Hours - Fog Bound (2017)\Quiet Hours - Fog Bound (2017).mkv
 """
 
 import re
 from pathlib import PurePath
 
+from maku.core.catalog import TitleKind
+
 MAX_PATH = 259  # Windows allows 260 characters, counting the closing null
+# The library's folder for each kind of title that's one video. What comes in episodes goes
+# under TV, so each folder holds one shape of title, shows or single videos, as media server apps
+# read a library.
+ONE_VIDEO_FOLDERS = {TitleKind.MOVIE: "Movies", TitleKind.SPECIAL: "Specials"}
 SHORTEST_TITLE = 8  # a shortened episode title shorter than this is dropped instead
 
 
@@ -39,12 +50,19 @@ def episode_path(
 
 
 def movie_path(
-    root: PurePath, title: str, year: int | None, *, extension: str, part: int | None = None
+    root: PurePath,
+    title: str,
+    year: int | None,
+    *,
+    extension: str,
+    part: int | None = None,
+    kind: TitleKind = TitleKind.MOVIE,
 ) -> PurePath:
-    """A movie's place in the library, in a folder of its own. A film in several files has its
-    parts named the way Plex stacks them ("- pt1", "- pt2")."""
+    """A movie's place in the library, in a folder of its own, and so a special's that's a title
+    of its own, among the titles of its `kind`. One in several files has its parts named the way
+    Plex stacks them ("- pt1", "- pt2")."""
     name = _with_year(title, year)
-    path = root / "Movies" / name / f"{name}{_part(part)}{extension}"
+    path = root / ONE_VIDEO_FOLDERS.get(kind, "Movies") / name / f"{name}{_part(part)}{extension}"
     if len(str(path)) > MAX_PATH:
         raise PathTooLongError(f"{path} is longer than Windows allows.")
     return path

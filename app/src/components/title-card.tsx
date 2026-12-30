@@ -92,12 +92,12 @@ function tagOf(amount: Amount): { text: string; state: "missing" | "ready" | nul
   return null;
 }
 
-/** "TV series · 2019 · 24 episodes", "Movie · 2014", or a series without its episode list yet,
- * "TV series · 2019 · 3 files". */
+/** "TV series · 2019 · 24 episodes"; "Movie · 2014", and "Special · 2017" for one that's one video
+ * as a film is; or a series without its episode list yet, "TV series · 2019 · 3 files". */
 function titleFacts(title: TitleSummary): string {
   const parts = [kindWord(title.kind)];
   if (title.year) parts.push(String(title.year));
-  if (title.kind !== "movie") {
+  if (!title.film) {
     parts.push(title.aired > 0 ? `${title.aired} episodes` : files(title.files));
   }
   return parts.join(" · ");
@@ -112,11 +112,14 @@ export function shelfKind(franchise: FranchiseSummary): TitleKind | "franchise" 
   return series.length === 1 ? "series" : "franchise";
 }
 
-/** "Collection · 3 movies", or with one series among them, "TV series · 26 episodes · 1 movie". */
+/** "Collection · 3 movies", "Collection · 2 movies · 1 special", or with one series among them,
+ * "TV series · 26 episodes · 1 movie". */
 function franchiseFacts(franchise: FranchiseSummary): string {
   const series = franchise.titles.filter((title) => title.kind === "series");
   const [one] = series;
-  const others = franchise.kinds.movie > 0 ? [kindCount("movie", franchise.kinds.movie)] : [];
+  const others = (["movie", "special"] as const)
+    .filter((kind) => franchise.kinds[kind] > 0)
+    .map((kind) => kindCount(kind, franchise.kinds[kind]));
   if (one && series.length === 1) {
     return [kindWord("series"), `${one.aired} episodes`, ...others].join(" · ");
   }
