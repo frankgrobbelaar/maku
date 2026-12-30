@@ -1,6 +1,7 @@
 """Files waiting for a match: what they are, Maku's best guesses, searching TMDB for another,
 and the owner's choice (pinned, so a rescan never undoes it) or "not a series or film", which
-can be taken back."""
+can be taken back. A title's files, or one video alone, can be asked about again the same way,
+to change what they're matched to."""
 
 from datetime import datetime
 from pathlib import Path
@@ -41,6 +42,15 @@ class IgnoredFile(ApiModel):
     size: int
 
 
+class Matched(ApiModel):
+    """What a video is matched to now."""
+
+    title_id: int
+    name: str
+    files: int  # the videos its title holds, this one among them
+    entry_id: int | None  # the TMDB show or film it's matched to, as a guess names one
+
+
 class WaitingFile(ApiModel):
     id: int
     path: str
@@ -57,6 +67,7 @@ class WaitingFile(ApiModel):
     kind: Literal["episode", "special", "movie", "extra", "dvd"]
     guesses: list[Guess]
     alike: list[int]  # other waiting files beside it from the same release
+    matched: Matched | None = None  # where it is now, when one video's match is changed alone
 
 
 class Choice(ApiModel):
@@ -79,14 +90,22 @@ class Chosen(ApiModel):
     placed: int
     waiting: int  # files that didn't fit the choice, waiting for the owner now
     title_id: int | None  # where the file went
+    title: str | None  # that title's name
 
 
 @router.get("/review")
-def files_to_review(conn: Database, title: int | None = None) -> list[WaitingFile]:
+def files_to_review(
+    conn: Database, title: int | None = None, file: int | None = None
+) -> list[WaitingFile]:
     """Every file Maku couldn't place surely, folder by folder. With `title`, that title's files
-    as one, to change its match: its first file, with the others alike."""
+    as one, to change its match: its first file, with the others alike. With `file`, that one
+    video alone, to change only its own: with what it's matched to now."""
+    if file is not None:
+        items = review.of_file(conn, file)
+    else:
+        items = review.waiting(conn) if title is None else review.of_title(conn, title)
     found: list[WaitingFile] = []
-    for item in review.waiting(conn) if title is None else review.of_title(conn, title):
+    for item in items:
         guesses = [Guess.model_validate(saved) for saved in item.guesses]
         found.append(
             WaitingFile(
@@ -107,6 +126,7 @@ def files_to_review(conn: Database, title: int | None = None) -> list[WaitingFil
                 kind=item.parsed.kind.value,
                 guesses=guesses,
                 alike=list(item.alike),
+                matched=_matched(item.matched),
             )
         )
     return found
@@ -172,9 +192,16 @@ def choose(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _offline(error)) from None
     if done.placed == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That file isn't in the library any more.")
-    row = conn.execute("SELECT title_id FROM files WHERE id = ?", (file_id,)).fetchone()
+    row = conn.execute(
+        """SELECT f.title_id, t.name FROM files AS f LEFT JOIN titles AS t ON t.id = f.title_id
+           WHERE f.id = ?""",
+        (file_id,),
+    ).fetchone()
     return Chosen(
-        placed=done.placed, waiting=done.waiting, title_id=row["title_id"] if row else None
+        placed=done.placed,
+        waiting=done.waiting,
+        title_id=row["title_id"] if row else None,
+        title=row["name"] if row else None,
     )
 
 
@@ -198,6 +225,13 @@ def file_still(
     return FileResponse(picture, media_type="image/jpeg")
 
 
+@router.post("/review/{file_id}/keep", status_code=status.HTTP_204_NO_CONTENT)
+def keep(file_id: int, conn: Database, paths: Paths, web: Web, catalog: CatalogClient) -> None:
+    """Its match is right as it is: the video stays where it is, and no rescan undoes it."""
+    if not _identifier(paths, web, catalog).keep(conn, file_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That video has no match to keep.")
+
+
 @router.post("/review/{file_id}/ignore", status_code=status.HTTP_204_NO_CONTENT)
 def ignore(file_id: int, conn: Database, paths: Paths, web: Web, catalog: CatalogClient) -> None:
     """Not a series or film: Maku leaves it out, and no rescan asks about it again."""
@@ -218,6 +252,12 @@ def ignored_files(conn: Database) -> list[IgnoredFile]:
     return [
         IgnoredFile(id=item.id, path=item.path, size=item.size) for item in review.ignored(conn)
     ]
+
+
+def _matched(now: review.Matched | None) -> Matched | None:
+    if now is None:
+        return None
+    return Matched(title_id=now.title_id, name=now.name, files=now.files, entry_id=now.entry_id)
 
 
 def _identifier(paths: DataPaths, web: Send, catalog: Catalog) -> Identifier:

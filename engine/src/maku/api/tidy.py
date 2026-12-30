@@ -29,6 +29,7 @@ class CopyFacts(ApiModel):
     plays: bool
     # Its subtitles' languages, in it and in the files beside it ("ger", "en"; "" unsaid).
     subtitle_languages: list[str]
+    id: int | None  # the file in Maku's records, when it has one: to change its match
 
 
 class English(ApiModel):
@@ -71,6 +72,7 @@ class ProposedChange(ApiModel):
     taken: bool  # its name was another file's, so it gets "(2)": Maku never overwrites a file
     compared: Compared | None  # when it was taken: the file there and this one
     video: str  # the video the change is of: itself, or the one subtitles go with
+    file_id: int  # that video in Maku's records: to change its match
 
 
 class SkippedFile(ApiModel):
@@ -232,6 +234,7 @@ def proposal(conn: Database, keep: Keep = []) -> TidyProposal:  # noqa: B006 - F
                 taken=p.change.reason.endswith(KEPT_BOTH),
                 compared=_compared(p.compared),
                 video=str(p.video),
+                file_id=p.file_id,
             )
             for p in found.changes
         ],
@@ -394,6 +397,7 @@ def _copy(copy: tidy.CopyFacts) -> CopyFacts:
         size=copy.size,
         plays=copy.plays,
         subtitle_languages=list(copy.subtitle_languages),
+        id=copy.id,
     )
 
 

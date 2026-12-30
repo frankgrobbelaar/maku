@@ -201,10 +201,15 @@ at the next scan (`Identifier.unignore`). Offline, identification waits for the 
 scan says so. A title's match can be changed for
 all its files at once (`Identifier.rematch`), chosen for its first episode: files of that kind
 take the owner's choice, the others keep theirs (a series' specials stay specials), and any that
-doesn't fit the new show or film waits for the owner. Last, the scan checks the library: each
-series with a folder of its own gets its `Maku - Gap analysis.md` (`maku/reports.py`), rewritten
-only when its news changes. The missing episodes are the ones TMDB lists as aired that no file
-holds (`maku/core/gaps.py`); specials are listed apart and never counted as missing.
+doesn't fit the new show or film waits for the owner. One video's match can be changed alone as
+well (`review.of_file`, `GET /review?file=`): it's asked about as a waiting file is, with what
+it's matched to now among its guesses, and the owner's choice places it by its own name
+(`Identifier.choose`), pinned, while the title's other videos stay; a match the owner says is
+right is pinned where it is, nothing of it read again (`Identifier.keep`). Last, the scan checks
+the library: each series with a folder of its own gets its `Maku - Gap analysis.md`
+(`maku/reports.py`), rewritten only when its news changes. The missing episodes are the ones
+TMDB lists as aired that no file holds (`maku/core/gaps.py`); specials are listed apart and
+never counted as missing.
 
 While Maku is open, `maku/watch.py` keeps the library current: a scan at start catches up on what
 changed while Maku was closed; the library folders are watched (`watchdog`), so a new, removed or

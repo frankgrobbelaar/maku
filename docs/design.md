@@ -145,6 +145,14 @@ lists (before → after), toasts with Undo, and dialogs.
   percentage, and "18 min left". Pause is always there.
 - **Review before apply**: the proposed change as old name → new name in Geist Mono, grouped, with
   counts; "Apply 30 changes" as the one primary button; Undo afterwards in a toast and in History.
+- **One video's match, changed from its menu** (Kura's boards 3.4 to 3.6): "Change match…"
+  sits in a video's menu after "Copy path", before "Delete…" where there is one. It opens
+  "Which title is this?" for that video alone: the breadcrumb leads back where it was asked
+  (its title, or Tidy up), "1 video of …" stands under the heading with Cancel beside it, and
+  the series or film it's matched to now carries a hollow "Matched now" pill beside its name.
+  Under the guesses a line says what confirming does ("It stays where it is." or "Only this
+  video moves."). Back on the page it came from, a note says where the video went, with "Open
+  it".
 - **The small things** (Kura's board 5.3): a drive unplugged, not enough space, a file in use, a
   crash, a failed conversion, a name already taken, offline, a name Windows can't use, and Maku's
   own, no TMDB key yet. Each message names the problem, says what Maku already did, and offers the

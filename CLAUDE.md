@@ -187,6 +187,21 @@ Everything decided so far. Don't ask again; change only with the owner.
   each with what it's for, when it comes, who makes it, its licence, official page and size, and
   whether it's on this PC. A speech model can come down there, or off again (not while
   subtitles that need it wait in the queue); ffmpeg stays.
+- **Change match, a video at a time** (the owner, 2026-12-29, of a film Kura took for
+  another: "it would be great if we could identify the files correctly at any stage from the
+  kebab menu if its wrong like this"; of Kura's boards 3.4 to 3.6, 2026-12-30: "you can start
+  builiding both maku & kura the "change match" feature. It looks good"): "Change match…" is
+  in a video's menu on a title's page (its row and its details card) and on Tidy up (a change
+  that is the video's own, and a copy), not in the queue or Home's lists. It opens "Which
+  title is this?" for that one video (`/match?file=`): the guesses Maku had for it, the series
+  or film it's matched to now marked "Matched now" (first when it's the owner's own choice, or
+  a match Maku kept no guess for), the search, and what it is. Another series or film chosen,
+  only that video moves, placed by its own name as a waiting file is (the owner gives the
+  episode when the name can't), and pinned; the match it has confirmed, it stays exactly
+  where it is, pinned, nothing read again; "Not a series or film: set it aside" sets it
+  aside. The page the owner came from says where it went ("… is now …", "Open it"; "See it"
+  for one set aside), and a title's only video changed from that title's page opens its new
+  title.
 - Everything else Kura does stays, for series and movies: the gap analysis per series (a Markdown
   report), clean names (Plex's layout, never named in the app: "Clean names" or "Keep my names"),
   tidy folders with undo, quarantine, the queue with nights only, English subtitles made on the PC

@@ -52,6 +52,8 @@ describe("NavRail", () => {
     ["/franchises/1", "Library"],
     ["/titles/7", "Library"],
     ["/match?title=7", "Library"],
+    ["/match?file=7", "Library"],
+    ["/match?file=7&from=tidy", "Tidy up"],
     ["/subtitles?title=7&season=1", "Library"],
     ["/match", "Tidy up"],
     ["/tidy", "Tidy up"],

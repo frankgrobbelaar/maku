@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { MenuItem } from "@/components/ui/menu";
 import { showInFolder, useExplorer } from "@/lib/explorer";
 
@@ -38,6 +39,14 @@ export function FileMenuItems({ path, actions }: { path: string; actions: FileAc
       <MenuItem onSelect={() => actions.copy(path)}>Copy path</MenuItem>
     </>
   );
+}
+
+/** "Change match…" in a video's menu, after its two (board 3.4): which series or film it is,
+ * asked about that video alone. From Tidy up, the way back leads there. */
+export function ChangeMatchItem({ fileId, from }: { fileId: number; from?: "tidy" }) {
+  const navigate = useNavigate();
+  const address = `/match?file=${fileId}${from ? `&from=${from}` : ""}`;
+  return <MenuItem onSelect={() => void navigate(address)}>Change match…</MenuItem>;
 }
 
 /** How showing or copying went, under the row it was asked of. */

@@ -62,6 +62,21 @@ def test_maku_proposes_and_counts_what_waits(client: TestClient, mixed: sqlite3.
     assert (proposal["waiting"], proposal["broken"]) == (1, 0)
 
 
+def test_each_change_and_copy_says_which_video_it_is(client: TestClient, mixed: sqlite3.Connection):
+    ids = {Path(row["path"]).name: row["id"] for row in mixed.execute("SELECT id, path FROM files")}
+
+    proposal = client.get("/tidy").json()
+
+    assert [change["fileId"] for change in proposal["changes"]] == [
+        ids["The Harbour Line - 01 (copy).mkv"],
+        ids["Glass Orchard - 015.mkv"],
+        ids["The Harbour Line - 01.mkv"],
+    ]
+    [duplicate] = proposal["duplicates"]
+    assert duplicate["keep"]["id"] == ids["The Harbour Line - 01.mkv"]
+    assert [copy["id"] for copy in duplicate["drop"]] == [ids["The Harbour Line - 01 (copy).mkv"]]
+
+
 def test_the_english_of_the_copy_set_aside_can_go_into_the_one_kept(
     client: TestClient, mixed: sqlite3.Connection
 ):
@@ -111,6 +126,9 @@ def test_a_name_another_file_has_gets_2_and_the_proposal_says_so(
     assert (compared["there"]["height"], compared["there"]["plays"]) == (540, True)
     assert compared["coming"]["path"] == pilot["source"]
     assert compared["thereGoes"] == "stays"
+    ids = {row["path"]: row["id"] for row in mixed.execute("SELECT id, path FROM files")}
+    assert compared["there"]["id"] == ids[str(root / there)]
+    assert compared["coming"]["id"] == pilot["fileId"] == ids[pilot["source"]]
 
 
 def test_comparing_says_when_the_file_at_the_name_moves_too(

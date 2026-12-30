@@ -27,13 +27,16 @@ export const sections: Section[] = [
 /**
  * The section a page sits in, whose tile stays lit while it's open, as its breadcrumb says: a
  * title, a collection (`/franchises`, as the engine calls one) and what's asked of one of them (its
- * match changed, its subtitles made) are the Library's; the scan, and subtitles for the whole
- * library, Home's, where they're started from; and a file to match is Tidy up's.
+ * match changed, or one of its videos', its subtitles made) are the Library's; the scan, and
+ * subtitles for the whole library, Home's, where they're started from; and a file to match is
+ * Tidy up's, as is a video whose match is changed from there.
  */
 export function sectionOf(pathname: string, search: string): string {
   const [, first = ""] = pathname.split("/");
-  const forTitle = new URLSearchParams(search).has("title");
-  if (first === "match") return forTitle ? "/library" : "/tidy";
+  const asked = new URLSearchParams(search);
+  const forTitle = asked.has("title");
+  const ofLibrary = forTitle || (asked.has("file") && asked.get("from") !== "tidy");
+  if (first === "match") return ofLibrary ? "/library" : "/tidy";
   if (first === "subtitles") return forTitle ? "/library" : "/";
   if (["library", "franchises", "titles"].includes(first)) return "/library";
   return ["", "scan"].includes(first) ? "/" : `/${first}`;

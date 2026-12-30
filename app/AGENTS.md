@@ -54,7 +54,13 @@ and [../CLAUDE.md](../CLAUDE.md).
   isn't can come down there; a model fetched when asked can come off again (`useRemoveTool`).
 - Wherever a video file shows, its row's "More" menu (`components/ui/menu.tsx`, Radix's dropdown)
   has "Show in folder" and "Copy path" (`components/file-actions.tsx`), with a line under the row
-  saying how that went; deleting sits last, apart, as "Delete…". A title's videos and episodes
+  saying how that went; deleting sits last, apart, as "Delete…". A video Maku has a record of
+  has "Change match…" there too (`ChangeMatchItem`): on a title's page, in a video's card,
+  and on Tidy up for a change that is the video's own and for a copy. It opens "Which title is
+  this?" for that one video (`/match?file=`, with `&from=tidy` from Tidy up, which the
+  breadcrumb and `sectionOf` follow), the series or film it's matched to now marked "Matched
+  now"; the page it leaves for is told what became of the video in the address's state
+  (`rematched`) and says so (`components/rematched.tsx`). A title's videos and episodes
   open in full in a card (`features/title/video-details.tsx`) with a picture from the episode
   across its top (`useFilePicture`, `useEpisodePicture`) and Play on it, what happens in an
   episode hidden till asked behind a blur of its words' shapes (as it gives the story away), and

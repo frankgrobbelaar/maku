@@ -7,6 +7,7 @@ import { type Asking, ConfirmDelete, Deleted, useDeleting } from "@/components/d
 import { EmptyState, ShelfIllustration } from "@/components/empty-state";
 import { EngineProblem } from "@/components/engine-problem";
 import { FileMenuItems, FileNote, useFileActions } from "@/components/file-actions";
+import type { Rematched } from "@/components/rematched";
 import { Loading, PanelSkeleton, Skeleton } from "@/components/skeleton";
 import { NoTmdbKey } from "@/components/tmdb-key";
 import { Button } from "@/components/ui/button";
@@ -16,12 +17,15 @@ import { Segmented } from "@/components/ui/segmented";
 import { type PlayItem, usePlayer } from "@/features/player/player-context";
 import {
   type Choice,
+  type Chosen,
   type Guess,
+  type Matched,
   type TidyResult,
   useChooseMatch,
   useCover,
   useIgnored,
   useIgnoreFile,
+  useKeepMatch,
   useMatchSearch,
   useReview,
   useStill,
@@ -43,13 +47,17 @@ const KINDS = [
   { value: "special", label: "Special or extra" },
 ] as const;
 
+const TIDY = { label: "Tidy up", to: "/tidy" };
+
 /** Files Maku couldn't place surely, one at a time: which series or film is this? With
- * `?title=`, a title's files all at once, to change its match. Without a TMDB key, a notice
- * under the header says Maku can't look anything up, and the way to the key. */
+ * `?title=`, a title's files all at once, to change its match; with `?file=`, one video alone,
+ * to change only its own (board 3.5), `&from=tidy` when Tidy up asked. Without a TMDB key, a
+ * notice under the header says Maku can't look anything up, and the way to the key. */
 export function MatchPage() {
   const [params] = useSearchParams();
   const titleId = params.has("title") ? Number(params.get("title")) : null;
-  const review = useReview(titleId);
+  const fileId = params.has("file") ? Number(params.get("file")) : null;
+  const review = useReview(titleId, fileId);
   const title = useTitle(titleId ?? 0, titleId !== null);
   const [skipped, setSkipped] = useState<number[]>([]);
   const [settled, setSettled] = useState(0);
@@ -80,7 +88,7 @@ export function MatchPage() {
       ) : null,
   };
   const notice = deleted && <Deleted result={deleted} onPutBack={() => setDeleted(null)} />;
-  const setAside = forTitle ? null : <SetAside deletes={deletes} />;
+  const setAside = forTitle || fileId !== null ? null : <SetAside deletes={deletes} />;
 
   if (!review.data) {
     return (
@@ -104,7 +112,35 @@ export function MatchPage() {
   // Skipped files go to the back of the queue for this visit, the latest skipped last.
   const queue = [...review.data].sort((a, b) => skipped.indexOf(a.id) - skipped.indexOf(b.id));
   const [file, ...next] = queue;
-  if (!file) return <AllMatched notice={notice} setAside={setAside} />;
+  if (!file) return fileId === null ? <AllMatched notice={notice} setAside={setAside} /> : <Gone />;
+  if (fileId !== null) {
+    // One video: the way back is where it was asked from, Tidy up or its title's page.
+    const now = file.matched;
+    const titlePage = now ? { label: now.name, to: `/titles/${now.titleId}` } : null;
+    const fromTidy = params.get("from") === "tidy";
+    return (
+      <>
+        <Breadcrumb
+          trail={fromTidy ? [TIDY] : titlePage ? [LIBRARY, titlePage] : [LIBRARY]}
+          current="Change match"
+        />
+        <MatchFile
+          key={file.id}
+          file={file}
+          forTitle={null}
+          alone={fromTidy ? TIDY.to : (titlePage ?? LIBRARY).to}
+          position={1}
+          total={1}
+          next={[]}
+          deletes={null}
+          notice={null}
+          onSkip={() => {}}
+          onSettled={() => {}}
+        />
+        <EngineProblem queries={[review]} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -114,12 +150,13 @@ export function MatchPage() {
           current="Change match"
         />
       ) : (
-        <Breadcrumb trail={[{ label: "Tidy up", to: "/tidy" }]} current="Need a match" />
+        <Breadcrumb trail={[TIDY]} current="Need a match" />
       )}
       <MatchFile
         key={file.id}
         file={file}
         forTitle={forTitle}
+        alone={null}
         position={settled + 1}
         total={settled + queue.length}
         next={next}
@@ -176,6 +213,9 @@ function MatchFile(props: {
   file: WaitingFile;
   /** The title whose match changes, all its files at once. */
   forTitle: { id: number; name: string } | null;
+  /** One video's match changed alone (`file.matched` is where it is now): the page the owner
+   * goes back to. */
+  alone: string | null;
   position: number;
   total: number;
   next: WaitingFile[];
@@ -186,9 +226,11 @@ function MatchFile(props: {
   onSkip: () => void;
   onSettled: (count: number) => void;
 }) {
-  const { file, forTitle } = props;
+  const { file, forTitle, alone } = props;
+  const now = alone === null ? null : file.matched;
   const navigate = useNavigate();
   const choose = useChooseMatch();
+  const keep = useKeepMatch();
   const ignore = useIgnoreFile();
   const [kind, setKind] = useState<Kind>(asKind(file.kind));
   const [search, setSearch] = useState("");
@@ -213,7 +255,14 @@ function MatchFile(props: {
   // A film is one file, with any others that hold the rest of it: episodes beside it aren't it.
   const alike = forTitle || kind !== "movie" || file.kind === "movie" ? file.alike : [];
   const chosen = guesses.find((guess) => guess.entryId === picked) ?? null;
-  const busy = choose.isPending || ignore.isPending;
+  // One video's match picked again with nothing about it changed: it stays where it is, as it
+  // is, whatever its name says, and nothing of it is read again.
+  const touched =
+    kind !== asKind(file.kind) ||
+    (kind === "episode" && changed) ||
+    (kind === "special" && numbers.special !== "");
+  const stays = now !== null && chosen !== null && isNow(chosen, now) && !touched;
+  const busy = choose.isPending || keep.isPending || ignore.isPending;
 
   // 1, 2 or 3 picks a guess, as the board says, unless the owner is typing.
   useEffect(() => {
@@ -227,8 +276,26 @@ function MatchFile(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, [guesses]);
 
+  /** One video's change is done: back where the owner was, the page told what became of it
+   * (board 3.6) when it went elsewhere: its title now, or none once it's set aside. */
+  function leave(to?: Rematched["to"]) {
+    if (alone === null) return;
+    const rematched: Rematched | null = to === undefined ? null : { name: split(file.path)[0], to };
+    void navigate(alone, { state: rematched && { rematched } });
+  }
+
+  function moved(answer: Chosen) {
+    if (answer.titleId === null || answer.titleId === now?.titleId) return leave();
+    // Its title's only video, changed from that title's page: there's nothing to go back to.
+    if (now?.files === 1 && alone === `/titles/${now.titleId}`)
+      return void navigate(`/titles/${answer.titleId}`);
+    leave({ id: answer.titleId, name: answer.title ?? "" });
+  }
+
   function confirm() {
     if (!chosen) return;
+    if (stays)
+      return keep.mutate({ path: `/review/${file.id}/keep` }, { onSuccess: () => leave() });
     // The number goes only when the owner gave one its name doesn't, and the season with any
     // change to an episode's numbers.
     const given = number !== "" && (kind === "special" || number !== named);
@@ -247,7 +314,8 @@ function MatchFile(props: {
       },
       {
         onSuccess: (answer) => {
-          if (forTitle && answer.titleId !== null)
+          if (alone !== null) moved(answer);
+          else if (forTitle && answer.titleId !== null)
             void navigate(`/titles/${answer.titleId}`, { state: { waiting: answer.waiting } });
           else props.onSettled(answer.placed);
         },
@@ -265,6 +333,10 @@ function MatchFile(props: {
           {forTitle ? (
             <span className="text-14 text-fg-muted">
               All {file.alike.length + 1} files of {forTitle.name}
+            </span>
+          ) : alone !== null ? (
+            <span className="text-14 text-fg-muted">
+              {now ? `1 video of ${now.name}` : "1 video, not matched yet"}
             </span>
           ) : (
             <div className="flex items-center gap-3 text-14 text-fg-muted">
@@ -286,15 +358,21 @@ function MatchFile(props: {
           </Button>
         ) : (
           <div className="flex flex-wrap gap-2.5">
-            <Button disabled={busy} onClick={props.onSkip}>
-              Skip for now
-            </Button>
+            {alone !== null ? (
+              <Button disabled={busy} onClick={() => leave()}>
+                Cancel
+              </Button>
+            ) : (
+              <Button disabled={busy} onClick={props.onSkip}>
+                Skip for now
+              </Button>
+            )}
             <Button
               disabled={busy}
               onClick={() =>
                 ignore.mutate(
                   { path: `/review/${file.id}/ignore` },
-                  { onSuccess: () => props.onSettled(1) },
+                  { onSuccess: () => (alone === null ? props.onSettled(1) : leave(null)) },
                 )
               }
             >
@@ -336,7 +414,13 @@ function MatchFile(props: {
               className="flex flex-col gap-2.5"
             >
               {guesses.slice(0, searching ? 6 : 3).map((guess, index) => (
-                <GuessOption key={guess.entryId} guess={guess} index={index} where={where} />
+                <GuessOption
+                  key={guess.entryId}
+                  guess={guess}
+                  index={index}
+                  where={where}
+                  now={now !== null && isNow(guess, now)}
+                />
               ))}
             </RadioGroup.Root>
           ) : (
@@ -417,13 +501,14 @@ function MatchFile(props: {
             />
           )}
 
-          {(choose.isError || ignore.isError) && (
+          {(choose.isError || keep.isError || ignore.isError) && (
             <p role="alert" className="text-13 text-broken-fg">
-              {(choose.error ?? ignore.error)?.message}
+              {(choose.error ?? keep.error ?? ignore.error)?.message}
             </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-12 text-fg-faint">
+              {now && (stays ? "It stays where it is. " : "Only this video moves. ")}
               Your choice is remembered, so a rescan never undoes it.
             </span>
             {/* A long title shortens to fit, after the episode: the button never widens the
@@ -435,7 +520,9 @@ function MatchFile(props: {
               className="ml-auto min-w-0 max-w-full"
             >
               <span className="min-w-0 truncate">
-                {chosen ? confirmText(chosen.title, where) : "Pick the series or film first"}
+                {chosen
+                  ? confirmText(chosen.title, stays ? null : where)
+                  : "Pick the series or film first"}
               </span>
             </Button>
           </div>
@@ -573,7 +660,13 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function GuessOption(props: { guess: Guess; index: number; where: string | null }) {
+function GuessOption(props: {
+  guess: Guess;
+  index: number;
+  where: string | null;
+  /** It's what the video is matched to now, and says so. */
+  now: boolean;
+}) {
   const { guess, index, where } = props;
   const cover = useCover(guess.cover);
   const facts = [
@@ -596,9 +689,16 @@ function GuessOption(props: { guess: Guess; index: number; where: string | null 
         {cover && <img src={cover} alt="" className="absolute inset-0 size-full object-cover" />}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-extrabold [overflow-wrap:anywhere]">
-          {guess.title}
-          {guess.year ? ` (${guess.year})` : ""}
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-extrabold [overflow-wrap:anywhere]">
+            {guess.title}
+            {guess.year ? ` (${guess.year})` : ""}
+          </span>
+          {props.now && (
+            <span className="inline-flex h-5.5 items-center whitespace-nowrap rounded-full border-[1.5px] border-missing px-2.25 font-extrabold text-11 text-fg-soft">
+              Matched now
+            </span>
+          )}
         </span>
         <span className="text-12 text-fg-muted">
           {where && guess.kind !== "movie" ? `${capitalized(where)} · ` : ""}
@@ -820,10 +920,36 @@ function AllMatched({ notice, setAside }: { notice: ReactNode; setAside: ReactNo
   );
 }
 
+/** One video's page when the library doesn't hold the video any more. */
+function Gone() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <h1 className="page-top type-title animate-fade-up">Which title is this?</h1>
+      <EmptyState
+        title="That video isn't in your library any more"
+        illustration={<ShelfIllustration />}
+        action={
+          <Button variant="primary" onClick={() => void navigate(LIBRARY.to)}>
+            Go to the Library
+          </Button>
+        }
+      >
+        It was moved or deleted since you asked, so there's no match to change. Nothing was changed.
+      </EmptyState>
+    </>
+  );
+}
+
 function asKind(kind: WaitingFile["kind"]): Kind {
   if (kind === "movie") return "movie";
   if (kind === "special" || kind === "extra") return "special";
   return "episode";
+}
+
+/** Whether a guess is what a video is matched to now: the same show or film on TMDB. */
+function isNow(guess: Guess, now: Matched): boolean {
+  return now.entryId !== null && guess.entryId === now.entryId;
 }
 
 /** "Confirm S03E08 of Quiet Hours": the episode first, so a long title can shorten after it. */

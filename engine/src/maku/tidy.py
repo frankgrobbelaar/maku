@@ -77,6 +77,7 @@ class CopyFacts:
     plays: bool
     # Its subtitles' languages, in it and in the files beside it ("ger", "en"; "" unsaid).
     subtitle_languages: tuple[str, ...] = ()
+    id: int | None = None  # Maku's record of the file, when it has one
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,7 @@ class Proposed:
     title_id: int
     title: str
     video: Path  # the video the change is of: itself, or the one subtitles go with
+    file_id: int  # that video, as Maku's records know it
     # A name another file had, so it gets "(2)": the file there (one in the library, or another
     # video going there; None when Maku doesn't know it), this one, to compare, and what the one
     # there does in the same tidy-up.
@@ -168,7 +170,7 @@ def propose(conn: sqlite3.Connection, *, day: date, keep: Iterable[str] = ()) ->
     videos, skipped = _videos(conn)
     files = {
         row["path"].casefold(): row
-        for row in conn.execute("SELECT path, probe, problem FROM files WHERE gone_at IS NULL")
+        for row in conn.execute("SELECT id, path, probe, problem FROM files WHERE gone_at IS NULL")
     }
     taken = [row["path"] for row in files.values()]
     plan = plan_tidy(
@@ -199,7 +201,7 @@ def propose(conn: sqlite3.Connection, *, day: date, keep: Iterable[str] = ()) ->
         compared = None
         if change.reason.endswith(KEPT_BOTH):
             there, goes = _there(change, files, going, leaving)
-            compared = (there, _facts(video.placed.copy), goes)
+            compared = (there, _facts(video.placed.copy, file_id=video.id), goes)
         category: Category = (
             "duplicate"
             if change.kind is ChangeKind.QUARANTINE
@@ -218,6 +220,7 @@ def propose(conn: sqlite3.Connection, *, day: date, keep: Iterable[str] = ()) ->
                 video.title_id,
                 video.title,
                 Path(video.placed.copy.path),
+                video.id,
                 compared,
             )
         )
@@ -625,8 +628,8 @@ def _duplicates(
         found.append(
             Duplicate(
                 label=change.label.removesuffix(" · duplicate"),
-                keep=_facts(kept[0].placed.copy, kept[0].placed.sidecars),
-                drop=tuple(_facts(v.placed.copy, v.placed.sidecars) for v in dropped),
+                keep=_facts(kept[0].placed.copy, kept[0].placed.sidecars, kept[0].id),
+                drop=tuple(_facts(v.placed.copy, v.placed.sidecars, v.id) for v in dropped),
                 reason=change.reason,
                 english=_english(kept[0], dropped[0], tried) if len(dropped) == 1 else None,
             )
@@ -661,17 +664,17 @@ def _there(
     wanted = str(target.with_name(_NUMBERED.sub("", target.stem) + target.suffix)).casefold()
     if (row := files.get(wanted)) is not None:
         path = PureWindowsPath(row["path"])
-        facts = _facts(Copy(path, _media(row["probe"]), broken=row["problem"] is not None))
-        return facts, "leaves" if wanted in leaving else "stays"
+        copy = Copy(path, _media(row["probe"]), broken=row["problem"] is not None)
+        return _facts(copy, file_id=row["id"]), "leaves" if wanted in leaving else "stays"
     if (video := going.get(wanted)) is not None:
-        return _facts(video.placed.copy), "arrives"
+        return _facts(video.placed.copy, file_id=video.id), "arrives"
     return None, "stays"
 
 
 _NUMBERED = re.compile(r" \(\d+\)$")  # the "(2)" a name gets beside a file that has it
 
 
-def _facts(copy: Copy, sidecars: Iterable[PurePath] = ()) -> CopyFacts:
+def _facts(copy: Copy, sidecars: Iterable[PurePath] = (), file_id: int | None = None) -> CopyFacts:
     media = copy.media
     video = media.video if media else None
     inside = [(track.language or "").casefold() for track in media.subtitles] if media else []
@@ -685,6 +688,7 @@ def _facts(copy: Copy, sidecars: Iterable[PurePath] = ()) -> CopyFacts:
         size=(media.size or 0) if media else 0,
         plays=not copy.broken and video is not None,
         subtitle_languages=tuple(dict.fromkeys([*inside, *beside])),
+        id=file_id,
     )
 
 

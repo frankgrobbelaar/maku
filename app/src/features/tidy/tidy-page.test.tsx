@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type CopyFacts,
@@ -37,6 +37,7 @@ function change(
     taken: false,
     compared: null,
     video: `${ROOT}\\${source}`,
+    fileId: 1,
     ...more,
   };
 }
@@ -84,6 +85,7 @@ const PROPOSAL: TidyProposal = {
         size: 352_000_000,
         plays: true,
         subtitleLanguages: ["eng"],
+        id: 21,
       },
       drop: [
         {
@@ -95,6 +97,7 @@ const PROPOSAL: TidyProposal = {
           size: 175_000_000,
           plays: true,
           subtitleLanguages: [],
+          id: 22,
         },
       ],
       reason: "Kept [DB] Glass_Orchard_07 (720p).mkv instead: higher resolution",
@@ -122,7 +125,12 @@ async function fromMenu(scope: HTMLElement, menu: string, item: string) {
   (await screen.findByRole("menuitem", { name: item })).click();
 }
 
-function renderTidy() {
+/** The page asked about a video's match, by its address. */
+function Match() {
+  return <p>Match {useLocation().search}</p>;
+}
+
+function renderTidy(state: unknown = null) {
   shell.invoke.mockImplementation(async (command: string) =>
     command === "engine_status" ? READY : undefined,
   );
@@ -130,10 +138,11 @@ function renderTidy() {
   render(
     <QueryClientProvider client={queries}>
       <EngineProvider>
-        <MemoryRouter initialEntries={["/tidy"]}>
+        <MemoryRouter initialEntries={[{ pathname: "/tidy", state }]}>
           <Routes>
             <Route path="/tidy" element={<TidyPage />} />
-            <Route path="/match" element={<p>Match</p>} />
+            <Route path="/match" element={<Match />} />
+            <Route path="/titles/:id" element={<p>A title's page</p>} />
             <Route path="/history" element={<p>History</p>} />
           </Routes>
         </MemoryRouter>
@@ -263,6 +272,57 @@ describe("TidyPage", () => {
     await waitFor(() =>
       expect(shell.invoke).toHaveBeenCalledWith("show_in_folder", { path: DUPLICATE.source }),
     );
+  });
+
+  it("leads to changing a video's match from its change, not from its subtitles'", async () => {
+    const subtitles = change(
+      "Downloads\\[Hi10] The_Harbour_Line_-_01_(BD_720p).en.srt",
+      "TV\\The Harbour Line (1998)\\Season 01\\The Harbour Line (1998) - S01E01 - First Tide.en.srt",
+      "The Harbour Line · S01E01 · subtitles",
+      { reason: "Follows its video", video: HARBOUR_1.source, fileId: 7 },
+    );
+    fakeEngine({
+      "/tidy": { ...PROPOSAL, changes: [{ ...HARBOUR_1, fileId: 7 }, subtitles], duplicates: [] },
+    });
+    renderTidy();
+
+    const harbour = await screen.findByRole("region", { name: "The Harbour Line" });
+    fireEvent.keyDown(
+      within(harbour).getByRole("button", {
+        name: "More for [Hi10] The_Harbour_Line_-_01_(BD_720p).en.srt",
+      }),
+      { key: "Enter" },
+    );
+    expect(await screen.findByRole("menuitem", { name: "Copy path" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Change match…" })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await fromMenu(harbour, "More for [Hi10] The_Harbour_Line_-_01_(BD_720p).mkv", "Change match…");
+
+    expect(await screen.findByText("Match ?file=7&from=tidy")).toBeInTheDocument();
+  });
+
+  it("leads to changing a copy's match", async () => {
+    fakeEngine({ "/tidy": PROPOSAL });
+    renderTidy();
+
+    const copies = await screen.findByRole("region", { name: "Copies of Glass Orchard · S01E07" });
+    await fromMenu(copies, "More for Glass Orchard 07.avi", "Change match…");
+
+    expect(await screen.findByText("Match ?file=22&from=tidy")).toBeInTheDocument();
+  });
+
+  it("says where a video went once its match was changed, and opens that title", async () => {
+    fakeEngine({ "/tidy": PROPOSAL });
+    renderTidy({
+      rematched: { name: "Glass Orchard 07.avi", to: { id: 8, name: "Quiet Hours" } },
+    });
+
+    const note = await screen.findByRole("status", { name: "Match changed" });
+    expect(note).toHaveTextContent("Glass Orchard 07.avi is now Quiet Hours.");
+    within(note).getByRole("button", { name: "Open it" }).click();
+
+    expect(await screen.findByText("A title's page")).toBeInTheDocument();
   });
 
   it("applies the titles left in, then offers to undo", async () => {

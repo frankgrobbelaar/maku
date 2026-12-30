@@ -1,7 +1,7 @@
 import { AudioLines, ChevronLeft, ChevronRight, Eye, Play } from "lucide-react";
 import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Synopsis } from "@/components/about";
-import { FileNote, useFileActions } from "@/components/file-actions";
+import { ChangeMatchItem, FileNote, useFileActions } from "@/components/file-actions";
 import { Skeleton } from "@/components/skeleton";
 import { StatusShape } from "@/components/status";
 import { Button } from "@/components/ui/button";
@@ -181,6 +181,7 @@ function VideoCard(props: { title: TitleDetail; fileId: number; onPlay: () => vo
                     {video.watched ? "Mark as not watched" : "Mark as watched"}
                   </MenuItem>
                 )}
+                <ChangeMatchItem fileId={fileId} />
               </RowMenu>
             </div>
           )}

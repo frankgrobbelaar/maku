@@ -13,10 +13,16 @@ import { Breadcrumb, LIBRARY } from "@/components/breadcrumb";
 import { CheckBox } from "@/components/check-box";
 import { type Asking, ConfirmDelete, Deleted, DeleteIcon, useDeleting } from "@/components/delete";
 import { EngineProblem } from "@/components/engine-problem";
-import { FileMenuItems, FileNote, useFileActions } from "@/components/file-actions";
+import {
+  ChangeMatchItem,
+  FileMenuItems,
+  FileNote,
+  useFileActions,
+} from "@/components/file-actions";
 import { Markdown } from "@/components/markdown";
 import { Panel } from "@/components/panel";
 import { Poster } from "@/components/poster";
+import { type Rematched, RematchedNote } from "@/components/rematched";
 import { NoMatches, SearchField, useAddressSearch } from "@/components/search-field";
 import { HeaderSkeleton, Loading, PanelSkeleton } from "@/components/skeleton";
 import { StatusLegend, StatusShape, statusWord } from "@/components/status";
@@ -55,7 +61,11 @@ export function TitlePage() {
   const titleId = Number(id);
   const title = useTitle(titleId);
   const location = useLocation();
-  const came = location.state as { waiting?: number; videos?: boolean } | null;
+  const came = location.state as {
+    waiting?: number;
+    videos?: boolean;
+    rematched?: Rematched;
+  } | null;
   // Files that didn't fit the match the owner just gave it.
   const unfit = came?.waiting ?? 0;
   // Deleting asks first, beside what goes; right after, the page says so and offers it back.
@@ -184,6 +194,8 @@ export function TitlePage() {
       {confirm("title")}
       {deleted && <Deleted result={deleted} onPutBack={() => setDeleted(null)} />}
       {unfit > 0 && <Unfit count={unfit} />}
+      {/* One of its videos, whose match the owner just changed: where it went. */}
+      {came?.rematched && <RematchedNote rematched={came.rematched} />}
       <EngineProblem queries={[title]} />
       {found.seasons.length === 0 && <AboutPanel title={found} />}
       {found.seasons.length > 0 && (
@@ -1063,6 +1075,7 @@ function VideoRow(props: {
           {video.watched ? "Mark as not watched" : "Mark as watched"}
         </MenuItem>
         <FileMenuItems path={video.path} actions={files} />
+        <ChangeMatchItem fileId={video.id} />
         <MenuSeparator />
         <MenuItem
           danger

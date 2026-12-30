@@ -1239,6 +1239,60 @@ describe("TitlePage", () => {
     expect(JSON.parse(String(init.body))).toEqual({ files: [1], watched: true });
   });
 
+  it("leads to changing one video's match from its menu", async () => {
+    renderTitle(HARBOUR);
+
+    await fromMenu("More for S01E01", "Change match…");
+
+    expect(await screen.findByText("Match ?file=1")).toBeInTheDocument();
+  });
+
+  it("leads to changing a video's match from its details too", async () => {
+    renderTitle(HARBOUR, undefined, null, { "/files/1": DETAILS });
+
+    (await screen.findByTitle(DETAILS.path)).click();
+    const card = await screen.findByRole("dialog", { name: "S01E01 · The Arrival" });
+    fireEvent.keyDown(within(card).getByRole("button", { name: "More for S01E01" }), {
+      key: "Enter",
+    });
+    (await screen.findByRole("menuitem", { name: "Change match…" })).click();
+
+    expect(await screen.findByText("Match ?file=1")).toBeInTheDocument();
+  });
+
+  it("says where a video went once its match was changed, and opens that title", async () => {
+    const moved = { name: "Glass Orchard - 001.mkv", to: { id: 8, name: "Glass Orchard" } };
+    renderTitle(
+      HARBOUR,
+      undefined,
+      { rematched: moved },
+      {
+        "/titles/8": { ...HARBOUR, id: 8, name: "Glass Orchard" },
+      },
+    );
+
+    const note = await screen.findByRole("status", { name: "Match changed" });
+    expect(note).toHaveTextContent("Glass Orchard - 001.mkv is now Glass Orchard.");
+    within(note).getByRole("button", { name: "Open it" }).click();
+
+    expect(
+      await screen.findByRole("heading", { name: "Glass Orchard", level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Match changed" })).not.toBeInTheDocument();
+  });
+
+  it("says when a video was set aside as not a series or film, and leads to where it's listed", async () => {
+    renderTitle(HARBOUR, undefined, {
+      rematched: { name: "Glass Orchard - 001.mkv", to: null },
+    });
+
+    const note = await screen.findByRole("status", { name: "Match changed" });
+    expect(note).toHaveTextContent("Glass Orchard - 001.mkv is set aside as not a series or film.");
+    within(note).getByRole("button", { name: "See it" }).click();
+
+    expect(await screen.findByText("Match")).toBeInTheDocument();
+  });
+
   it("tells of a video in full, keeping what happens in it hidden till asked", async () => {
     renderTitle(HARBOUR, undefined, null, { "/files/1": DETAILS });
 

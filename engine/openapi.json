@@ -1785,7 +1785,7 @@
     "/review": {
       "get": {
         "summary": "Files To Review",
-        "description": "Every file Maku couldn't place surely, folder by folder. With `title`, that title's files\nas one, to change its match: its first file, with the others alike.",
+        "description": "Every file Maku couldn't place surely, folder by folder. With `title`, that title's files\nas one, to change its match: its first file, with the others alike. With `file`, that one\nvideo alone, to change only its own: with what it's matched to now.",
         "operationId": "files_to_review_review_get",
         "security": [
           {
@@ -1807,6 +1807,22 @@
                 }
               ],
               "title": "Title"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "File"
             }
           }
         ],
@@ -2008,6 +2024,44 @@
             "content": {
               "image/jpeg": {}
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/review/{file_id}/keep": {
+      "post": {
+        "summary": "Keep",
+        "description": "Its match is right as it is: the video stays where it is, and no rescan undoes it.",
+        "operationId": "keep_review__file_id__keep_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "File Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -4319,13 +4373,25 @@
               }
             ],
             "title": "Titleid"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           }
         },
         "type": "object",
         "required": [
           "placed",
           "waiting",
-          "titleId"
+          "titleId",
+          "title"
         ],
         "title": "Chosen"
       },
@@ -4895,6 +4961,17 @@
             },
             "type": "array",
             "title": "Subtitlelanguages"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           }
         },
         "type": "object",
@@ -4906,7 +4983,8 @@
           "subtitles",
           "size",
           "plays",
-          "subtitleLanguages"
+          "subtitleLanguages",
+          "id"
         ],
         "title": "CopyFacts"
       },
@@ -6651,6 +6729,42 @@
         ],
         "title": "Marked"
       },
+      "Matched": {
+        "properties": {
+          "titleId": {
+            "type": "integer",
+            "title": "Titleid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          },
+          "entryId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entryid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "titleId",
+          "name",
+          "files",
+          "entryId"
+        ],
+        "title": "Matched",
+        "description": "What a video is matched to now."
+      },
       "Measured": {
         "properties": {
           "at": {
@@ -7609,6 +7723,10 @@
           "video": {
             "type": "string",
             "title": "Video"
+          },
+          "fileId": {
+            "type": "integer",
+            "title": "Fileid"
           }
         },
         "type": "object",
@@ -7624,7 +7742,8 @@
           "title",
           "taken",
           "compared",
-          "video"
+          "video",
+          "fileId"
         ],
         "title": "ProposedChange"
       },
@@ -10275,6 +10394,16 @@
             },
             "type": "array",
             "title": "Alike"
+          },
+          "matched": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Matched"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

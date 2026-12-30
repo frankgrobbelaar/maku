@@ -770,6 +770,19 @@ class Identifier:
                     lost |= _not_counted_on(conn, group, show, names)
         return list(read.values()), lost
 
+    def keep(self, conn: sqlite3.Connection, file_id: int) -> bool:
+        """The owner says a video's match is right as it is: it stays where it is, pinned as
+        their own choice, so no rescan undoes it. False when the library holds no such video with
+        a match."""
+        with conn:
+            kept = conn.execute(
+                """UPDATE files SET matched = 'sure', confidence = 100, pinned = 1,
+                          identified_at = ?
+                   WHERE id = ? AND title_id IS NOT NULL AND gone_at IS NULL""",
+                (self._now().isoformat(), file_id),
+            ).rowcount
+        return kept == 1
+
     def ignore(self, conn: sqlite3.Connection, file_id: int) -> None:
         """The owner says it's no series or film: Maku leaves it out, and no rescan asks
         again."""

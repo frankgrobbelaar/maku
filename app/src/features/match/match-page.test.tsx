@@ -54,10 +54,17 @@ function waiting(id: number, episode: number, alike: number[] = []): WaitingFile
     kind: "episode",
     guesses: [ORCHARD, HARBOUR],
     alike,
+    matched: null,
   };
 }
 
 const QUEUE = [waiting(3, 3, [4, 5]), waiting(4, 4, [3, 5]), waiting(5, 5, [3, 4])];
+/** One of The Harbour Line's three videos, asked about alone to change its match. */
+const ONE: WaitingFile = {
+  ...waiting(3, 2),
+  guesses: [HARBOUR, ORCHARD],
+  matched: { titleId: 1, name: "The Harbour Line", files: 3, entryId: HARBOUR.entryId },
+};
 const DELETED = { planId: 12, moved: 0, quarantined: 1, problems: [] };
 
 function sent(fetch: ReturnType<typeof fakeEngine>, method: string, path: string) {
@@ -92,6 +99,7 @@ function renderMatch(at = "/match") {
             <Routes>
               <Route path="/match" element={<MatchPage />} />
               <Route path="/titles/:id" element={<ShownTitle />} />
+              <Route path="/tidy" element={<ShownTidy />} />
               <Route path="/settings/:section" element={<ShownSettings />} />
               <Route path="*" element={<p>Home</p>} />
             </Routes>
@@ -103,14 +111,31 @@ function renderMatch(at = "/match") {
   );
 }
 
+/** What a page is told as the owner comes to it: files that wait, or where one video went. */
+interface Came {
+  waiting?: number;
+  rematched?: { name: string; to: { id: number; name: string } | null };
+}
+
+function told(came: Came | null): string {
+  if (!came?.rematched) return "";
+  const { name, to } = came.rematched;
+  return to ? `, ${name} is now ${to.name} (${to.id})` : `, ${name} is set aside`;
+}
+
 function ShownTitle() {
-  const waiting = (useLocation().state as { waiting?: number } | null)?.waiting;
+  const came = useLocation().state as Came | null;
   return (
     <p>
       Title {useParams().id}
-      {waiting !== undefined && `, ${waiting} waiting`}
+      {came?.waiting !== undefined && `, ${came.waiting} waiting`}
+      {told(came)}
     </p>
   );
+}
+
+function ShownTidy() {
+  return <p>Tidy up{told(useLocation().state as Came | null)}</p>;
 }
 
 function ShownSettings() {
@@ -487,6 +512,178 @@ describe("MatchPage", () => {
       kind: "episode",
       title: 1,
     });
+  });
+
+  it("changes one video's match alone, then goes back saying where it went", async () => {
+    const fetch = fakeEngine({
+      "/review": [ONE],
+      "POST /review/3": { placed: 1, waiting: 0, titleId: 8, title: "Glass Orchard" },
+    });
+    renderMatch("/match?file=3");
+
+    expect(await screen.findByText("1 video of The Harbour Line")).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([input]) => String(input).endsWith("/review?file=3"))).toBe(true);
+    expect(screen.getByRole("link", { name: "The Harbour Line" })).toHaveAttribute(
+      "href",
+      "/titles/1",
+    );
+    // What it's matched to now says so, and picking it changes nothing about where it is.
+    const now = screen.getByRole("radio", { name: /The Harbour Line \(1998\)/ });
+    expect(now).toBeChecked();
+    expect(now).toHaveTextContent("Matched now");
+    expect(screen.getByRole("radio", { name: /Glass Orchard/ })).not.toHaveTextContent(
+      "Matched now",
+    );
+    expect(
+      screen.getByText(
+        "It stays where it is. Your choice is remembered, so a rescan never undoes it.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Skip for now" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Use this for/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Up next" })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for this file" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Show in folder" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete…" })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+    fireEvent.keyDown(window, { key: "2" });
+    expect(
+      await screen.findByText(
+        "Only this video moves. Your choice is remembered, so a rescan never undoes it.",
+      ),
+    ).toBeInTheDocument();
+    screen.getByRole("button", { name: "Confirm episode 2 of Glass Orchard" }).click();
+
+    expect(
+      await screen.findByText("Title 1, [subs] ep02 final.mkv is now Glass Orchard (8)"),
+    ).toBeInTheDocument();
+    const [[, init]] = sent(fetch, "POST", "/review/3") as [[unknown, RequestInit]];
+    expect(JSON.parse(String(init.body))).toEqual({
+      entryId: ORCHARD.entryId,
+      kind: "episode",
+      also: [],
+    });
+  });
+
+  it("goes back saying nothing when the video stays in its title", async () => {
+    const fetch = fakeEngine({
+      "/review": [ONE],
+      "POST /review/3": { placed: 1, waiting: 0, titleId: 1, title: "The Harbour Line" },
+    });
+    renderMatch("/match?file=3");
+
+    // Its number was wrong: the same series, another episode.
+    fireEvent.change(await screen.findByRole("textbox", { name: "Episode" }), {
+      target: { value: "4" },
+    });
+    expect(
+      screen.getByText(
+        "Only this video moves. Your choice is remembered, so a rescan never undoes it.",
+      ),
+    ).toBeInTheDocument();
+    screen.getByRole("button", { name: "Confirm episode 4 of The Harbour Line" }).click();
+
+    expect(await screen.findByText("Title 1")).toBeInTheDocument();
+    const [[, init]] = sent(fetch, "POST", "/review/3") as [[unknown, RequestInit]];
+    expect(JSON.parse(String(init.body))).toEqual({
+      entryId: HARBOUR.entryId,
+      kind: "episode",
+      episode: 4,
+      also: [],
+    });
+  });
+
+  it("keeps a video where it is when its match is right, for good", async () => {
+    const fetch = fakeEngine({ "/review": [ONE], "POST /review/3/keep": null });
+    renderMatch("/match?file=3");
+
+    // Nothing of it is read again: it stays as it is, whatever its name says.
+    (await screen.findByRole("button", { name: "Confirm The Harbour Line" })).click();
+
+    expect(await screen.findByText("Title 1")).toBeInTheDocument();
+    const asked = sent(fetch, "POST", "/review/3").map(([input]) => new URL(String(input)));
+    expect(asked.map((url) => url.pathname)).toEqual(["/review/3/keep"]);
+  });
+
+  it("opens the title a video went to when it was its title's only one", async () => {
+    const alone = { ...ONE, matched: ONE.matched && { ...ONE.matched, files: 1 } };
+    fakeEngine({
+      "/review": [alone],
+      "POST /review/3": { placed: 1, waiting: 0, titleId: 8, title: "Glass Orchard" },
+    });
+    renderMatch("/match?file=3");
+    await screen.findByText("1 video of The Harbour Line");
+
+    fireEvent.keyDown(window, { key: "2" });
+    (await screen.findByRole("button", { name: "Confirm episode 2 of Glass Orchard" })).click();
+
+    expect(await screen.findByText("Title 8")).toBeInTheDocument();
+  });
+
+  it("goes back to Tidy up when a video's match is changed from there", async () => {
+    fakeEngine({
+      "/review": [ONE],
+      "POST /review/3": { placed: 1, waiting: 0, titleId: 8, title: "Glass Orchard" },
+    });
+    renderMatch("/match?file=3&from=tidy");
+
+    expect(await screen.findByText("1 video of The Harbour Line")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tidy up" })).toHaveAttribute("href", "/tidy");
+    expect(screen.queryByRole("link", { name: "The Harbour Line" })).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "2" });
+    (await screen.findByRole("button", { name: "Confirm episode 2 of Glass Orchard" })).click();
+
+    expect(
+      await screen.findByText("Tidy up, [subs] ep02 final.mkv is now Glass Orchard (8)"),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves a video's match as it is on Cancel", async () => {
+    const fetch = fakeEngine({ "/review": [ONE] });
+    renderMatch("/match?file=3");
+
+    (await screen.findByRole("button", { name: "Cancel" })).click();
+
+    expect(await screen.findByText("Title 1")).toBeInTheDocument();
+    expect(sent(fetch, "POST", "/review/3")).toHaveLength(0);
+  });
+
+  it("sets one video aside as not a series or film, and says so where it came from", async () => {
+    const fetch = fakeEngine({ "/review": [ONE], "POST /review/3/ignore": null });
+    renderMatch("/match?file=3");
+
+    (await screen.findByRole("button", { name: "Not a series or film: set it aside" })).click();
+
+    expect(
+      await screen.findByText("Title 1, [subs] ep02 final.mkv is set aside"),
+    ).toBeInTheDocument();
+    expect(sent(fetch, "POST", "/review/3/ignore")).toHaveLength(1);
+  });
+
+  it("asks about a video with no match yet as one video", async () => {
+    fakeEngine({ "/review": [{ ...ONE, matched: null }] });
+    renderMatch("/match?file=3&from=tidy");
+
+    expect(await screen.findByText("1 video, not matched yet")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tidy up" })).toHaveAttribute("href", "/tidy");
+    expect(screen.queryByText("Matched now")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Your choice is remembered, so a rescan never undoes it."),
+    ).toBeInTheDocument();
+  });
+
+  it("says when the video isn't in the library any more", async () => {
+    fakeEngine({ "/review": [] });
+    renderMatch("/match?file=3");
+
+    expect(
+      await screen.findByRole("heading", { name: "That video isn't in your library any more" }),
+    ).toBeInTheDocument();
+    screen.getByRole("button", { name: "Go to the Library" }).click();
+
+    expect(await screen.findByText("Home")).toBeInTheDocument();
   });
 
   it("deletes the file on screen once asked, says so, and puts it back", async () => {
