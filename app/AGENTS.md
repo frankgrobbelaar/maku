@@ -60,7 +60,12 @@ and [../CLAUDE.md](../CLAUDE.md).
   this?" for that one video (`/match?file=`, with `&from=tidy` from Tidy up, which the
   breadcrumb and `sectionOf` follow), the series or film it's matched to now marked "Matched
   now"; the page it leaves for is told what became of the video in the address's state
-  (`rematched`) and says so (`components/rematched.tsx`). A title's videos and episodes
+  (`rematched`) and says so (`components/rematched.tsx`). On "Which title is this?" the series
+  picked lists its episodes or specials to pick the file's from
+  (`features/match/episode-list.tsx`, `useEpisodeList`): `usePick` holds the ticks, which start
+  where the list came ticked and are the owner's from their first change, `pickSent` is what
+  goes with the choice, and the page keeps its number boxes for when there's no list. A long
+  list is one stop for the Tab key, the arrow keys going along it. A title's videos and episodes
   open in full in a card (`features/title/video-details.tsx`) with a picture from the episode
   across its top (`useFilePicture`, `useEpisodePicture`) and Play on it, what happens in an
   episode hidden till asked behind a blur of its words' shapes (as it gives the story away), and

@@ -1988,6 +1988,85 @@
         }
       }
     },
+    "/review/{file_id}/episodes": {
+      "get": {
+        "summary": "Episodes To Pick From",
+        "description": "The show a guess is (`entry`, its id), as its own list has it, for the owner to pick the\nfile's episode or special from. Each episode says whether the library's other videos hold it,\nand `at` where this file is among them: where it sits, when it's matched to this guess already\n(`sits`), or else where its name puts it as the `kind` the owner says it is, read alone or\n(`alike`) with the files waiting beside it that are like it, as a choice made for them all\nwould. Nothing is saved or changed.",
+        "operationId": "episodes_to_pick_from_review__file_id__episodes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "entry",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Entry"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "episode",
+                "movie",
+                "special"
+              ],
+              "type": "string",
+              "default": "episode",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "alike",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Alike"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/review/{file_id}/stills/{index}": {
       "get": {
         "summary": "File Still",
@@ -4325,6 +4404,47 @@
               }
             ],
             "title": "Title"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other"
+          },
+          "extra": {
+            "type": "boolean",
+            "title": "Extra",
+            "default": false
           }
         },
         "type": "object",
@@ -5355,6 +5475,39 @@
           "coming"
         ],
         "title": "EpisodeFound"
+      },
+      "EpisodeList": {
+        "properties": {
+          "episodes": {
+            "items": {
+              "$ref": "#/components/schemas/ListedEpisode"
+            },
+            "type": "array",
+            "title": "Episodes"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sits": {
+            "type": "boolean",
+            "title": "Sits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "episodes",
+          "at",
+          "sits"
+        ],
+        "title": "EpisodeList",
+        "description": "A guess's show as its own list has it, to pick a file's episode or special from."
       },
       "EpisodeRef": {
         "properties": {
@@ -6706,6 +6859,58 @@
         "type": "object",
         "title": "LinkTyped",
         "description": "A link as the owner typed it: Maku puts https:// in front of an address without one."
+      },
+      "ListedEpisode": {
+        "properties": {
+          "season": {
+            "type": "integer",
+            "title": "Season"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "held",
+              "missing",
+              "upcoming"
+            ],
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "season",
+          "number",
+          "name",
+          "minutes",
+          "state"
+        ],
+        "title": "ListedEpisode"
       },
       "Marked": {
         "properties": {
@@ -8595,6 +8800,48 @@
           "default"
         ],
         "title": "SoundTrack"
+      },
+      "Spot": {
+        "properties": {
+          "season": {
+            "type": "integer",
+            "title": "Season"
+          },
+          "episode": {
+            "type": "integer",
+            "title": "Episode"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part"
+          }
+        },
+        "type": "object",
+        "required": [
+          "season",
+          "episode",
+          "last",
+          "part"
+        ],
+        "title": "Spot"
       },
       "Stage": {
         "type": "string",

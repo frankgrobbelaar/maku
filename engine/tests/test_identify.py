@@ -781,6 +781,24 @@ def test_an_episode_tmdb_doesnt_list_even_when_asked_afresh_waits(
     assert f"GET {TMDB}/tv/4101" in web.paths()  # its list was asked for again
 
 
+def test_a_list_only_looked_at_is_tmdbs_afresh_too_and_the_library_keeps_its_own(
+    keyed: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    library(conn, root, ["Downloads/The.Harbour.Line.S03E04.1080p.WEB-DL-GRP.mkv"], minutes=45)
+    library(conn, root, ["Downloads/THL.S03E05.1080p.WEB-DL-GRP.mkv"], minutes=45)
+    identify(keyed, conn, internet(shows={4101: harbour_airing(4)}))
+    owner = Identifier(keyed, internet(shows={4101: harbour_airing(5)}), now=lambda: NOW)
+    kept = "SELECT COUNT(*) FROM episodes"
+    before = conn.execute(kept).fetchone()[0]
+
+    found = owner.look(conn, ids(conn)["THL.S03E05.1080p.WEB-DL-GRP.mkv"], 4101, Kind.EPISODE)
+
+    assert found.at is not None
+    assert (found.at.season, found.at.episode) == (3, 5)  # where the choice would put it
+    assert (3, 5) in {(each.season, each.number) for each in found.episodes}  # in the list shown
+    assert conn.execute(kept).fetchone()[0] == before  # only looked at: the library's is as it was
+
+
 def test_the_owners_choice_looks_for_the_episode_in_tmdbs_list_afresh(
     keyed: DataPaths, conn: sqlite3.Connection, root: Path
 ):

@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from maku.config import DataPaths
+from maku.core.names import Kind
+from maku.identify import Identifier
 from maku.reports import write_reports
 from maku.tidy import ProposalChangedError, Proposed, Reviewed, apply, propose, undo
 from tests.services import internet, with_key
@@ -383,6 +385,30 @@ def test_a_special_in_two_files_is_filed_as_its_two_parts(
         rf"{season} - S00E02 - The Night Train - pt2.avi",
     ]
     assert proposal.duplicates == ()
+
+
+def test_two_files_the_owner_called_an_episodes_parts_are_filed_as_them(
+    paths: DataPaths, conn: sqlite3.Connection, root: Path
+):
+    names = [f"Quiet Hours/Extras/disc2_title0{n}.mkv" for n in (4, 5)]
+    library(conn, root, ["Quiet Hours/Quiet Hours - S01E01.mkv", *names], minutes=15)
+    identify(with_key(paths), conn, internet())
+    first, second = (
+        row[0]
+        for row in conn.execute("SELECT id FROM files WHERE path LIKE '%disc2%' ORDER BY path")
+    )
+    owner = Identifier(paths, internet(), now=lambda: NOW)
+
+    owner.choose(conn, first, 4103, Kind.SPECIAL, episode=2, part=1, other=second)
+    proposal = propose(conn, day=NOW.date())
+
+    season = r"TV\Quiet Hours (2015)\Season 00\Quiet Hours (2015)"
+    targets = [str(p.change.target.relative_to(root)) for p in proposal.changes]
+    assert [target for target in targets if "Season 00" in target] == [
+        rf"{season} - S00E02 - The Night Train - pt1.mkv",
+        rf"{season} - S00E02 - The Night Train - pt2.mkv",
+    ]
+    assert proposal.duplicates == ()  # pieces, never copies of each other
 
 
 def test_a_film_whose_parts_are_counted_in_words_is_filed_as_them(

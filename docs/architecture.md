@@ -205,11 +205,19 @@ doesn't fit the new show or film waits for the owner. One video's match can be c
 well (`review.of_file`, `GET /review?file=`): it's asked about as a waiting file is, with what
 it's matched to now among its guesses, and the owner's choice places it by its own name
 (`Identifier.choose`), pinned, while the title's other videos stay; a match the owner says is
-right is pinned where it is, nothing of it read again (`Identifier.keep`). Last, the scan checks
-the library: each series with a folder of its own gets its `Maku - Gap analysis.md`
-(`maku/reports.py`), rewritten only when its news changes. The missing episodes are the ones
-TMDB lists as aired that no file holds (`maku/core/gaps.py`); specials are listed apart and
-never counted as missing.
+right is pinned where it is, nothing of it read again (`Identifier.keep`). The owner picks a
+file's episode from the guess's own list (`Identifier.look`, `GET /review/{id}/episodes`): the
+show's episodes and specials, which of them the library's other videos hold, and where the file is
+among them: where it sits, when it's matched to that show already, or else where the choice would
+put it by its name, alone or with the files waiting beside it that are like it (`review.alike`),
+worked out as the choice is and nothing saved, the show's list asked of TMDB again when the kept
+one can't place the file. What's picked goes with the choice: the last of several episodes that
+follow each other, which piece of its one episode the file is (`files.part`, which counts over its
+name in `titles.pieces`) with the file that holds the other piece of two, or that a special is an
+extra, none of the list. Last, the scan checks the library: each series with a folder of its own
+gets its `Maku - Gap analysis.md` (`maku/reports.py`), rewritten only when its news changes. The
+missing episodes are the ones TMDB lists as aired that no file holds (`maku/core/gaps.py`);
+specials are listed apart and never counted as missing.
 
 While Maku is open, `maku/watch.py` keeps the library current: a scan at start catches up on what
 changed while Maku was closed; the library folders are watched (`watchdog`), so a new, removed or

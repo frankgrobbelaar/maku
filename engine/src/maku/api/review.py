@@ -15,10 +15,10 @@ from maku import review, stills
 from maku.api.common import ApiModel, CatalogClient, Database, Paths, Toolbox, Web
 from maku.catalog import Catalog, NoKeyError
 from maku.config import DataPaths
-from maku.core.catalog import TitleKind
+from maku.core.catalog import Episode, TitleKind
 from maku.core.identify import Guess as FoundGuess
 from maku.core.names import Kind
-from maku.identify import Identifier, Placed, UnplacedError
+from maku.identify import Identifier, Listing, Placed, UnplacedError
 from maku.web import Send, WebError
 
 router = APIRouter()
@@ -84,6 +84,39 @@ class Choice(ApiModel):
     # The title whose match this changes, for every file of it (instead of `also`): the files
     # of this one's kind take `kind`, the others keep theirs.
     title: int | None = None
+    # Picked from the show's own list (`episodes_to_pick_from`): the last of the episodes the
+    # file holds, when it holds several that follow `episode`; which piece of its one episode it
+    # is, and the file that holds the other piece of two; or that a special is an extra, none of
+    # the list, whatever its name says.
+    last: int | None = Field(default=None, ge=1)
+    part: int | None = Field(default=None, ge=1, le=9)
+    other: int | None = None
+    extra: bool = False
+
+
+class ListedEpisode(ApiModel):
+    season: int  # 0 holds the specials
+    number: int
+    name: str | None
+    minutes: int | None
+    # In the library by another video, not in it, or still to air.
+    state: Literal["held", "missing", "upcoming"]
+
+
+class Spot(ApiModel):
+    season: int
+    episode: int
+    last: int | None  # the last episode, when the file holds several
+    part: int | None  # which piece of it the owner said it is
+
+
+class EpisodeList(ApiModel):
+    """A guess's show as its own list has it, to pick a file's episode or special from."""
+
+    episodes: list[ListedEpisode]  # none without a list: a film
+    at: Spot | None  # where the file sits in it, or else where its name puts it
+    # It's matched to this guess already: `at` is its place there (none for an extra of it).
+    sits: bool
 
 
 class Chosen(ApiModel):
@@ -182,6 +215,10 @@ def choose(
                 also=body.also,
                 episode=body.episode,
                 season=body.season,
+                last=body.last,
+                part=body.part,
+                other=body.other,
+                extra=body.extra,
             )
             done = Placed(placed, 0)
     except UnplacedError as error:
@@ -203,6 +240,33 @@ def choose(
         title_id=row["title_id"] if row else None,
         title=row["name"] if row else None,
     )
+
+
+@router.get("/review/{file_id}/episodes")
+def episodes_to_pick_from(
+    file_id: int,
+    entry: int,
+    conn: Database,
+    paths: Paths,
+    web: Web,
+    catalog: CatalogClient,
+    kind: Literal["episode", "movie", "special"] = "episode",
+    alike: bool = False,
+) -> EpisodeList:
+    """The show a guess is (`entry`, its id), as its own list has it, for the owner to pick the
+    file's episode or special from. Each episode says whether the library's other videos hold it,
+    and `at` where this file is among them: where it sits, when it's matched to this guess already
+    (`sits`), or else where its name puts it as the `kind` the owner says it is, read alone or
+    (`alike`) with the files waiting beside it that are like it, as a choice made for them all
+    would. Nothing is saved or changed."""
+    also = review.alike(conn, file_id) if alike else ()
+    try:
+        found = _identifier(paths, web, catalog).look(conn, file_id, entry, Kind(kind), also=also)
+    except LookupError as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _lost(error)) from None
+    except WebError as error:  # it only looked: the page asks for the number instead
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(error)) from None
+    return _listed(found)
 
 
 @router.get(
@@ -258,6 +322,30 @@ def _matched(now: review.Matched | None) -> Matched | None:
     if now is None:
         return None
     return Matched(title_id=now.title_id, name=now.name, files=now.files, entry_id=now.entry_id)
+
+
+def _listed(found: Listing) -> EpisodeList:
+    def state(each: Episode) -> Literal["held", "missing", "upcoming"]:
+        spot = (each.season, each.number)
+        if spot in found.covered:
+            return "held"
+        return "upcoming" if spot in found.upcoming else "missing"
+
+    at = found.at
+    return EpisodeList(
+        episodes=[
+            ListedEpisode(
+                season=each.season,
+                number=each.number,
+                name=each.title,
+                minutes=each.minutes,
+                state=state(each),
+            )
+            for each in found.episodes
+        ],
+        at=Spot(season=at.season, episode=at.episode, last=at.last, part=at.part) if at else None,
+        sits=found.sits,
+    )
 
 
 def _identifier(paths: DataPaths, web: Send, catalog: Catalog) -> Identifier:

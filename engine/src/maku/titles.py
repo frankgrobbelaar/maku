@@ -279,10 +279,11 @@ def _standing(episode: Episode, file: sqlite3.Row, standard: Standard) -> Episod
 
 def pieces(conn: sqlite3.Connection, title_id: int | None = None) -> dict[int, int]:
     """Which piece of its episode or film each video is, by its file's id, for the ones that are
-    a piece ("Part 1", "CD2"; maku/core/pieces.py): a title's, or the whole library's."""
+    a piece ("Part 1", "CD2"; maku/core/pieces.py): a title's, or the whole library's. The owner's
+    word for one (`files.part`, said on "Which title is this?") counts over its name."""
     rows = conn.execute(
         """SELECT f.id, f.path, f.duration, f.size, f.title_id, f.season, f.episode, f.episode_end,
-                  t.name, t.kind, t.tmdb_type, t.minutes,
+                  f.part, t.name, t.kind, t.tmdb_type, t.minutes,
                   e.name AS episode_name, e.minutes AS episode_minutes
            FROM files AS f JOIN titles AS t ON t.id = f.title_id
            LEFT JOIN episodes AS e
@@ -299,7 +300,7 @@ def pieces(conn: sqlite3.Connection, title_id: int | None = None) -> dict[int, i
     found: dict[int, int] = {}
     for files in held.values():
         found |= pieces_of({row["id"]: _file(row) for row in files}, story_of(files[0]))
-    return found
+    return found | {row["id"]: row["part"] for row in rows if row["part"]}
 
 
 _SPOT = ("title_id", "season", "episode", "episode_end")

@@ -8,6 +8,21 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+### Added
+- Pick a video's episode from its show's own list. On "Which title is this?", under what the
+  file is, the series you picked lists its episodes or its specials: the ones your library is
+  missing first, each with its name, its length and whether you have it. Maku ticks the one the
+  file's name gives; tick another instead, or find it by its name or number. Tick several that
+  follow each other for a file that holds more than one. For one episode, "One part of it" says
+  which part the file is, and the next file in its folder can go with it as the other part: Tidy
+  up names the two "- pt1" and "- pt2". "None of these" files a special as an extra the list
+  doesn't name. When you change one video's match, the list opens ticked where the video is now.
+  A film has no list, and when a show's list can't be had, the page asks for the number as before.
+
+### Fixed
+- "Which title is this?" opens quickly however many files wait: with a thousand of them it took
+  about ten seconds, every time the page asked.
+
 ## 1.8.0 - 2026-12-30
 
 ### Added

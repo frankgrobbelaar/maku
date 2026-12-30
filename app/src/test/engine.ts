@@ -128,27 +128,37 @@ type Answer = unknown | ((init: RequestInit | undefined, url: URL) => unknown);
 
 /**
  * Stands in for the engine's HTTP API: `answers` maps "GET /scan" (or just "/scan" for GET) to the
- * JSON to send back, or to a function of the request (its init and address, query and all).
- * Anything else gets a 404.
+ * JSON to send back, or to a function of the request (its init and address, query and all),
+ * which can take its time (a promise). A "*" in a key stands for any one part of a path (a file's
+ * number, say), for what no other key answers. Anything else gets a 404.
  */
 export function fakeEngine(answers: Record<string, Answer>) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const method = init?.method ?? "GET";
     // An answer of null is a 204, so it's looked for by its key: `??` would pass it over.
-    const asked = `${method} ${url.pathname}`;
-    const key = asked in answers ? asked : method === "GET" ? url.pathname : null;
-    const answer = key !== null && key in answers ? answers[key] : undefined;
+    const asked = [`${method} ${url.pathname}`, ...(method === "GET" ? [url.pathname] : [])];
+    const key =
+      asked.find((each) => each in answers) ??
+      Object.keys(answers).find((each) => each.includes("*") && asked.some(anyPart(each)));
+    const answer = key === undefined ? undefined : answers[key];
     if (answer === undefined) return Response.json({ detail: "Not found" }, { status: 404 });
     const body =
       typeof answer === "function"
-        ? (answer as (init: RequestInit | undefined, url: URL) => unknown)(init, url)
+        ? await (answer as (init: RequestInit | undefined, url: URL) => unknown)(init, url)
         : answer;
     if (body instanceof Response) return body;
     return body === null ? new Response(null, { status: 204 }) : Response.json(body);
   });
   vi.stubGlobal("fetch", fetch);
   return fetch;
+}
+
+/** Whether what was asked is what a key with "*" in it stands for. */
+function anyPart(key: string): (asked: string) => boolean {
+  const parts = key.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"));
+  const shape = new RegExp(`^${parts.join("[^/]+")}$`);
+  return (asked) => shape.test(asked);
 }
 
 /** A franchise (a collection, on screen) as the engine sends it, made of these titles; its first

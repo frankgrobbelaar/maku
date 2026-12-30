@@ -38,10 +38,11 @@ heap: Maku reads every video (length, picture, sound and subtitles) and finds ea
 with your own free key. It reads names as releases write them, "The.Harbour.Line.S02E03.1080p" or
 "Starfall.2008.EXTENDED.BluRay" alike, and finds a long show's seasons by their numbers or their
 own names, specials by theirs, a film among its series' films, two episodes in one file, or one
-episode in two. Anything it isn't sure of waits for you on "Which title is this?", with stills and
-a quick look at the file.
+episode in two. Anything it isn't sure of waits for you on "Which title is this?", with stills, a
+quick look at the file, and the show's own list to tick its episode in: the ones you're missing
+first.
 
-![Which title is this? Stills, what reading the file showed, and Maku's best guesses](docs/readme/match.png)
+![Which title is this? Stills, what reading the file showed, Maku's best guesses and the show's episodes to pick from](docs/readme/match.png)
 
 A match that's wrong is put right at any time, from the video's own menu: "Change match…" asks
 about that one video, with Maku's guesses and the series or film it's matched to now, and only

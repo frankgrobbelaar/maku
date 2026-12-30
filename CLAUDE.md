@@ -202,6 +202,21 @@ Everything decided so far. Don't ask again; change only with the owner.
   aside. The page the owner came from says where it went ("… is now …", "Open it"; "See it"
   for one set aside), and a title's only video changed from that title's page opens its new
   title.
+- **The match screen's own list** (the owner, 2026-12-29, of Kura's board 3.3, for both apps:
+  "Yes"; built 2026-12-30): on "Which title is this?", the series picked lists its episodes, or
+  its specials, under "It is a": the missing ones first, then what the library holds, then what
+  hasn't aired, each a tick with its code, name, length and state, in a box that keeps to a
+  height, opens at what's ticked and has a search of its own. The ticks start where the video
+  sits (one whose match is changed) or where its name puts it, read with the files like it
+  when the choice goes for them. Left as they came for a waiting file, Maku reads the names as
+  before; the owner's own ticks go as said. Several ticked that follow each other in a season
+  are one file's ("S00E02 and S00E03", "S01E02 to S01E04"); ones that don't follow each other
+  can't be confirmed, and the page says why. One ticked, "This file holds" all of it or one
+  part of it (1 to 9), and in the waiting queue the next file in its folder can go as the
+  other part of two; a part the owner says counts over the file's name (`files.part`). "None
+  of these", under a list of specials, files an extra the list doesn't name. There's no list
+  for a film, for a whole title's change, or when a list can't be had: then the number boxes,
+  as before. The Tab key stops at the list once; the arrow keys, Home and End go along it.
 - Everything else Kura does stays, for series and movies: the gap analysis per series (a Markdown
   report), clean names (Plex's layout, never named in the app: "Clean names" or "Keep my names"),
   tidy folders with undo, quarantine, the queue with nights only, English subtitles made on the PC

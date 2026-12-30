@@ -105,13 +105,14 @@ function engineKey(engine: EngineStatus, path: string) {
  * A query for one engine endpoint. It waits until the engine is ready (and `enabled`). `poll`
  * asks again every that many milliseconds while it returns a number for the latest answer (a job
  * in progress). `keep` shows the last answer while a changed question loads (a list re-sorting),
- * instead of nothing.
+ * instead of nothing: always, or only when it says so of the path asked before (the same list,
+ * asked another way).
  */
 export function useEngineQuery<T>(
   path: string,
   poll?: (data: T | undefined) => number | false,
   enabled = true,
-  keep = false,
+  keep: boolean | ((before: string) => boolean) = false,
 ) {
   const engine = useEngine();
   return useQuery({
@@ -122,7 +123,12 @@ export function useEngineQuery<T>(
     },
     enabled: engine.state === "ready" && enabled,
     refetchInterval: poll ? (query) => poll(query.state.data) : false,
-    placeholderData: keep ? keepPreviousData : undefined,
+    placeholderData:
+      typeof keep === "function"
+        ? (last, before) => (keep(String(before?.queryKey[2] ?? "")) ? last : undefined)
+        : keep
+          ? keepPreviousData
+          : undefined,
   });
 }
 
@@ -1275,6 +1281,60 @@ export const useMatchSearch = (fileId: number, text: string, kind: Choice["kind"
     text.trim().length >= 2,
     true,
   );
+/** An episode or a special on a guess's own list, to pick a file's from. */
+export interface ListedEpisode {
+  /** 0 holds the specials. */
+  season: number;
+  number: number;
+  name: string | null;
+  minutes: number | null;
+  /** In the library by another video, not in it, or still to air. */
+  state: "held" | "missing" | "upcoming";
+}
+
+/** Where a file is on a show's list: its episode, to the last of several, and its piece. */
+export interface Spot {
+  season: number;
+  episode: number;
+  /** The last episode, when the file holds several. */
+  last: number | null;
+  /** Which piece of its episode the owner said it is. */
+  part: number | null;
+}
+
+/** A guess's show as its own list has it (`useEpisodeList`). */
+export interface EpisodeList {
+  /** None without a list: a film. */
+  episodes: ListedEpisode[];
+  /** Where the file sits in it, or else where its name puts it; none when neither says. */
+  at: Spot | null;
+  /** It's matched to this guess already: `at` is its place there (none for an extra of it). */
+  sits: boolean;
+}
+
+/**
+ * The show a guess is, as its own list has it, to pick a file's episode or special from, as what
+ * the owner says the file is (`kind`), read alone or with the files waiting beside it that are
+ * like it (`alike`), as the choice made for them all would read it. Not asked for a film: there's
+ * no list of one. The list stays on screen while it's asked again the other way.
+ */
+export function useEpisodeList(
+  fileId: number,
+  guess: Guess | null,
+  kind: Choice["kind"],
+  alike: boolean,
+) {
+  const list = `/review/${fileId}/episodes?entry=${guess?.entryId}&kind=${kind}`;
+  // A show's number is above 0; a film's is negated.
+  const show = guess !== null && guess.entryId > 0;
+  return useEngineQuery<EpisodeList>(
+    alike ? `${list}&alike=true` : list,
+    undefined,
+    show && kind !== "movie",
+    (before) => before.startsWith(list),
+  );
+}
+
 /** What the owner's choice did: files placed, files that didn't fit it and wait now, and where
  * the file went, by that title's name too. */
 export interface Chosen {
@@ -1300,6 +1360,14 @@ export interface Choice {
    * do the files of `also` whose names say no season.
    */
   season?: number;
+  /** Picked from the show's own list: the last of the episodes it holds, after `episode`. */
+  last?: number;
+  /** Which piece of its one episode it is, 1 to 9. */
+  part?: number;
+  /** The file that holds the other piece of two, which goes where this one does. */
+  other?: number;
+  /** A special that is none of the list: an extra, whatever its name says. */
+  extra?: boolean;
 }
 
 /**

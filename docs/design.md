@@ -153,6 +153,16 @@ lists (before → after), toasts with Undo, and dialogs.
   Under the guesses a line says what confirming does ("It stays where it is." or "Only this
   video moves."). Back on the page it came from, a note says where the video went, with "Open
   it".
+- **A file's episode, picked from its show's own list** (Kura's board 3.3): on "Which title is
+  this?", under "It is a", the series picked lists its episodes or its specials in a box that
+  keeps to a height, a search of its own at its top: the missing ones first, then what the
+  library holds, then what hasn't aired. A row is a tick, its code in Geist Mono, its name, its
+  length and its state as a shape and a word; a ticked row is tinted with the accent. "None of
+  these" stays in sight under a list of specials. One ticked, "This file holds" asks "All of it"
+  or "One part of it", with the part's number and "The next file here is its other part". The
+  button says what the ticks make the file ("Confirm S00E02 and S00E03 of …") or what it waits
+  for ("Pick the special first", "Pick ones in a row first"), and the series picked says it too,
+  before its kind.
 - **The small things** (Kura's board 5.3): a drive unplugged, not enough space, a file in use, a
   crash, a failed conversion, a name already taken, offline, a name Windows can't use, and Maku's
   own, no TMDB key yet. Each message names the problem, says what Maku already did, and offers the

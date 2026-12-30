@@ -35,6 +35,13 @@ class Gaps:
         return sum(season.aired for season in self.seasons)
 
 
+def has_aired(show: Show, episode: Episode, today: date) -> bool:
+    """Whether an episode is out: by its day, or without one, when its show has finished."""
+    if episode.aired is None:
+        return not show.airing
+    return episode.aired <= today
+
+
 def find_gaps(show: Show, held: Iterable[tuple[int, int, int | None]], today: date) -> Gaps:
     """`held` is where each file sits: (season, first episode, last episode or None)."""
     covered: set[tuple[int, int]] = set()
@@ -42,9 +49,7 @@ def find_gaps(show: Show, held: Iterable[tuple[int, int, int | None]], today: da
         covered.update((season, number) for number in range(first, (last or first) + 1))
 
     def aired(episode: Episode) -> bool:
-        if episode.aired is None:
-            return not show.airing
-        return episode.aired <= today
+        return has_aired(show, episode, today)
 
     missing: list[Episode] = []
     specials: list[Episode] = []

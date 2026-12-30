@@ -7,6 +7,7 @@ series or film are listed, to take that back.
 
 import json
 import sqlite3
+from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import PureWindowsPath
@@ -43,27 +44,49 @@ class Waiting:
     matched: Matched | None = None  # where it is now, for a video whose match is changed alone
 
 
+# A file Maku couldn't place surely, still there and not the owner's own choice.
+_WAITING = "matched IN ('unsure', 'none') AND gone_at IS NULL AND pinned = 0"
+
+
 def waiting(conn: sqlite3.Connection) -> list[Waiting]:
     """Every file Maku couldn't place surely, folder by folder, in name order."""
     rows = conn.execute(
-        """SELECT id, path, size, duration, height, codec, probe, guesses FROM files
-           WHERE matched IN ('unsure', 'none') AND gone_at IS NULL AND pinned = 0
-           ORDER BY path"""
+        f"""SELECT id, path, size, duration, height, codec, probe, guesses FROM files
+            WHERE {_WAITING} ORDER BY path"""  # noqa: S608 - a constant goes in
     ).fetchall()
     parsed = {row["id"]: _named(row) for row in rows}
+    # A folder's files are compared with each other only: a long show waits by the thousand.
+    beside: dict[PureWindowsPath, list[sqlite3.Row]] = defaultdict(list)
+    for row in rows:
+        beside[_folder(row)].append(row)
     found: list[Waiting] = []
     for row in rows:
-        path = PureWindowsPath(row["path"])
         mine = parsed[row["id"]]
         alike = tuple(
             other["id"]
-            for other in rows
-            if other["id"] != row["id"]
-            and PureWindowsPath(other["path"]).parent == path.parent
-            and _same_release(mine, parsed[other["id"]])
+            for other in beside[_folder(row)]
+            if other["id"] != row["id"] and _same_release(mine, parsed[other["id"]])
         )
         found.append(_waiting(row, mine, alike))
     return found
+
+
+def alike(conn: sqlite3.Connection, file_id: int) -> tuple[int, ...]:
+    """The other files waiting beside a waiting file that are from its release, as `waiting`
+    gives them for it: the files one choice for it can go for. None for a file that isn't
+    waiting."""
+    rows = conn.execute(
+        f"SELECT id, path, duration FROM files WHERE {_WAITING} ORDER BY path"  # noqa: S608 - as above
+    ).fetchall()
+    own = next((row for row in rows if row["id"] == file_id), None)
+    if own is None:
+        return ()
+    folder, mine = _folder(own), _named(own)
+    return tuple(
+        row["id"]
+        for row in rows
+        if row["id"] != file_id and _folder(row) == folder and _same_release(mine, _named(row))
+    )
 
 
 @dataclass(frozen=True)
@@ -105,8 +128,9 @@ def of_file(conn: sqlite3.Connection, file_id: int) -> list[Waiting]:
     or a match Maku kept no guess for. Empty when the library doesn't hold the video."""
     row = conn.execute(
         """SELECT f.id, f.path, f.size, f.duration, f.height, f.codec, f.probe, f.guesses,
-                  f.entry_id, f.confidence, f.pinned, f.title_id, t.name, t.kind, t.year,
-                  t.tmdb_type, t.tmdb_id, COALESCE(t.poster_choice, t.poster) AS poster, t.minutes,
+                  f.entry_id, f.confidence, f.pinned, f.title_id, f.season, t.name, t.kind,
+                  t.year, t.tmdb_type, t.tmdb_id, t.minutes,
+                  COALESCE(t.poster_choice, t.poster) AS poster,
                   (SELECT COUNT(*) FROM files AS o
                    WHERE o.title_id = f.title_id AND o.gone_at IS NULL) AS held
            FROM files AS f LEFT JOIN titles AS t ON t.id = f.title_id
@@ -118,12 +142,21 @@ def of_file(conn: sqlite3.Connection, file_id: int) -> list[Waiting]:
     found = _waiting(row, _named(row), ())
     if row["title_id"] is None:
         return [found]
+    found = replace(found, parsed=replace(found.parsed, kind=_kind_now(row)))
     entry: int | None = row["entry_id"]
     if entry is None and row["tmdb_type"] is not None and row["tmdb_id"] is not None:
         entry = entry_id(row["tmdb_type"], row["tmdb_id"])  # its title's, as it has none
     matched = Matched(row["title_id"], row["name"], row["held"], entry)
     guesses = found.guesses if entry is None else _with_now(row, found.guesses, entry)
     return [replace(found, guesses=guesses, matched=matched)]
+
+
+def _kind_now(row: sqlite3.Row) -> Kind:
+    """What a placed video is, whatever its name reads as: a film, a special (season 0) or an
+    episode."""
+    if row["kind"] == "movie" or row["season"] is None:
+        return Kind.MOVIE
+    return Kind.SPECIAL if row["season"] == 0 else Kind.EPISODE
 
 
 def _with_now(
@@ -156,6 +189,10 @@ def _now(row: sqlite3.Row, entry: int) -> dict[str, object]:
         "confidence": 100 if row["confidence"] is None else row["confidence"],
         "reasons": ["Your choice"] if row["pinned"] else [],
     }
+
+
+def _folder(row: sqlite3.Row) -> PureWindowsPath:
+    return PureWindowsPath(row["path"]).parent
 
 
 def _named(row: sqlite3.Row) -> ParsedName:

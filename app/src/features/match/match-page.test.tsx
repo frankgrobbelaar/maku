@@ -4,8 +4,15 @@ import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-route
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PlayerLayer } from "@/features/player/player";
 import { PlayerProvider } from "@/features/player/player-context";
-import { EngineProvider, type Guess, type WaitingFile } from "@/lib/engine";
-import { fakeEngine, NO_TMDB_KEY, READY, TMDB_KEY } from "@/test/engine";
+import {
+  EngineProvider,
+  type EpisodeList,
+  type Guess,
+  type ListedEpisode,
+  type Spot,
+  type WaitingFile,
+} from "@/lib/engine";
+import { fakeEngine as fakeApi, NO_TMDB_KEY, READY, TMDB_KEY } from "@/test/engine";
 import { MatchPage } from "./match-page";
 
 const shell = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -56,6 +63,14 @@ function waiting(id: number, episode: number, alike: number[] = []): WaitingFile
     alike,
     matched: null,
   };
+}
+
+/** No list to pick from: what a film gets. */
+const NO_LIST: EpisodeList = { episodes: [], at: null, sits: false };
+
+/** The engine as these tests fake it: a guess has no list of its own unless a test gives one. */
+function fakeEngine(answers: Parameters<typeof fakeApi>[0]) {
+  return fakeApi({ "/review/*/episodes": NO_LIST, ...answers });
 }
 
 const QUEUE = [waiting(3, 3, [4, 5]), waiting(4, 4, [3, 5]), waiting(5, 5, [3, 4])];
@@ -473,7 +488,9 @@ describe("MatchPage", () => {
     expect(
       await screen.findByText("Episodes 04 to 07 and 09, numbered from their names"),
     ).toBeVisible();
-    fireEvent.change(screen.getByRole("textbox", { name: "Season" }), { target: { value: "2" } });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Season" }), {
+      target: { value: "2" },
+    });
     expect(
       await screen.findByText("S02E04 to S02E07 and S02E09, numbered from their names"),
     ).toBeVisible();
@@ -884,5 +901,642 @@ describe("MatchPage", () => {
     ).toBeInTheDocument();
     await waitFor(() => expect(sent(fetch, "GET", "/tmdb").length).toBeGreaterThan(0));
     expect(screen.queryByText(/needs your TMDB key/)).not.toBeInTheDocument();
+  });
+});
+
+function listed(
+  season: number,
+  number: number,
+  name: string,
+  state: ListedEpisode["state"] = "missing",
+): ListedEpisode {
+  return { season, number, name, minutes: 24, state };
+}
+
+/** Glass Orchard as its own list has it, a little of it: three specials and five episodes. */
+const LISTED = [
+  listed(0, 1, "A Year Under Glass", "held"),
+  listed(0, 2, "The Keeper's Summer"),
+  listed(0, 3, "Before the Frost"),
+  listed(1, 1, "First Graft", "held"),
+  listed(1, 2, "The Well"),
+  listed(1, 3, "Windfall"),
+  listed(1, 4, "The Long Row"),
+  listed(1, 5, "Harvest Moon", "upcoming"),
+];
+
+/** Its list for a file: where the file is in it, by its name or (`sits`) as it's matched now. */
+function list(at: Spot | null = null, sits = false): EpisodeList {
+  return { episodes: LISTED, at, sits };
+}
+
+function spot(season: number, episode: number, more: Partial<Spot> = {}): Spot {
+  return { season, episode, last: null, part: null, ...more };
+}
+
+/** A file off a disc, a special by its folder: its name says nothing more. */
+function offDisc(id: number): WaitingFile {
+  return {
+    ...waiting(id, 0),
+    path: `D:\\Videos\\Glass Orchard\\Extras\\disc2_title0${id}.mkv`,
+    group: null,
+    episode: null,
+    kind: "special",
+  };
+}
+
+/** What was sent as the owner's choice for a file. */
+function chosen(fetch: ReturnType<typeof fakeEngine>, path: string): unknown {
+  const [[, init]] = sent(fetch, "POST", path) as [[unknown, RequestInit]];
+  return JSON.parse(String(init.body));
+}
+
+/** The episodes a list shows, by their codes, top to bottom. */
+function codes(group: HTMLElement): string[] {
+  return within(group)
+    .getAllByRole("checkbox")
+    .flatMap((row) => row.textContent?.match(/S\d\dE\d\d/) ?? []);
+}
+
+/** Ticks or unticks an episode in a list. */
+function tick(group: HTMLElement, code: string) {
+  within(group)
+    .getByRole("checkbox", { name: new RegExp(code) })
+    .click();
+}
+
+describe("MatchPage, picking from the show's own list", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    shell.invoke.mockReset();
+  });
+
+  it("lists the guess's episodes, the missing first, ticked where the name puts the file", async () => {
+    const fetch = fakeEngine({
+      "/review": [waiting(3, 3, [4, 5]), waiting(4, 4, [3, 5]), waiting(5, 5, [3, 4])],
+      "/review/3/episodes": list(spot(1, 3)),
+    });
+    renderMatch();
+
+    const episodes = await screen.findByRole("group", { name: "Which episode" });
+    expect(codes(episodes)).toEqual(["S01E02", "S01E03", "S01E04", "S01E01", "S01E05"]);
+    expect(within(episodes).getByRole("checkbox", { name: /S01E03/ })).toBeChecked();
+    expect(within(episodes).getByRole("checkbox", { name: /S01E02/ })).not.toBeChecked();
+    const row = (name: RegExp) => within(episodes).getByRole("checkbox", { name });
+    expect(row(/The Well/)).toHaveTextContent("24 min");
+    expect(row(/The Well/)).toHaveTextContent("Missing");
+    expect(row(/First Graft/)).toHaveTextContent("In your library");
+    expect(row(/Harvest Moon/)).toHaveTextContent("Still to air");
+    expect(screen.getByText("Tick more than one if the file holds several")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Episode" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm S01E03 of Glass Orchard" })).toBeEnabled();
+    const [[asked]] = sent(fetch, "GET", "/review/3/episodes") as [[unknown]];
+    expect(new URL(String(asked)).search).toBe("?entry=6&kind=episode&alike=true");
+  });
+
+  it("reads the file alone once the choice isn't for the files like it", async () => {
+    const fetch = fakeEngine({
+      "/review": [waiting(3, 3, [4, 5]), waiting(4, 4, [3, 5]), waiting(5, 5, [3, 4])],
+      "/review/3/episodes": list(spot(1, 3)),
+    });
+    renderMatch();
+    await screen.findByRole("group", { name: "Which episode" });
+
+    screen.getByRole("checkbox", { name: /Use this for the 2 other/ }).click();
+
+    await waitFor(() => expect(sent(fetch, "GET", "/review/3/episodes")).toHaveLength(2));
+    const asked = sent(fetch, "GET", "/review/3/episodes").map(
+      ([input]) => new URL(String(input)).search,
+    );
+    expect(asked).toEqual(["?entry=6&kind=episode&alike=true", "?entry=6&kind=episode"]);
+    // The list stays on screen while it's asked again.
+    expect(screen.getByRole("group", { name: "Which episode" })).toBeInTheDocument();
+  });
+
+  it("says where the ticks put the file under the guess picked", async () => {
+    fakeEngine({ "/review": [waiting(3, 3)], "/review/3/episodes": list(spot(1, 3)) });
+    renderMatch();
+
+    await screen.findByRole("group", { name: "Which episode" });
+
+    expect(screen.getByRole("radio", { name: /Glass Orchard/ })).toHaveTextContent("S01E03 · ");
+    expect(screen.getByRole("radio", { name: /The Harbour Line/ })).toHaveTextContent(
+      "Episode 3 · ",
+    );
+  });
+
+  it("leaves the numbers to the name while the ticks are as Maku put them", async () => {
+    const fetch = fakeEngine({
+      "/review": [waiting(3, 3, [4, 5]), waiting(4, 4, [3, 5]), waiting(5, 5, [3, 4])],
+      "/review/3/episodes": list(spot(1, 3)),
+      "POST /review/3": { placed: 3 },
+    });
+    renderMatch();
+
+    (await screen.findByRole("button", { name: "Confirm S01E03 of Glass Orchard" })).click();
+
+    await waitFor(() => expect(sent(fetch, "POST", "/review/3")).toHaveLength(1));
+    expect(chosen(fetch, "/review/3")).toEqual({ entryId: 6, kind: "episode", also: [4, 5] });
+  });
+
+  it("sends the episode ticked instead, with its season for the files like it", async () => {
+    const fetch = fakeEngine({
+      "/review": [waiting(3, 3, [4, 5]), waiting(4, 4, [3, 5]), waiting(5, 5, [3, 4])],
+      "/review/3/episodes": list(spot(1, 3)),
+      "POST /review/3": { placed: 3 },
+    });
+    renderMatch();
+    const episodes = await screen.findByRole("group", { name: "Which episode" });
+
+    tick(episodes, "S01E03");
+    tick(episodes, "S01E02");
+
+    expect(await screen.findByText("S01E04 and S01E05, numbered from their names")).toBeVisible();
+    screen.getByRole("button", { name: "Confirm S01E02 of Glass Orchard" }).click();
+    await waitFor(() => expect(sent(fetch, "POST", "/review/3")).toHaveLength(1));
+    expect(chosen(fetch, "/review/3")).toEqual({
+      entryId: 6,
+      kind: "episode",
+      also: [4, 5],
+      season: 1,
+      episode: 2,
+    });
+  });
+
+  it("names three or more that follow each other by the first and the last", async () => {
+    const fetch = fakeEngine({
+      "/review": [waiting(3, 3)],
+      "/review/3/episodes": list(spot(1, 3)),
+      "POST /review/3": { placed: 1 },
+    });
+    renderMatch();
+    const episodes = await screen.findByRole("group", { name: "Which episode" });
+
+    tick(episodes, "S01E02");
+    tick(episodes, "S01E04");
+
+    (
+      await screen.findByRole("button", { name: "Confirm S01E02 to S01E04 of Glass Orchard" })
+    ).click();
+    await waitFor(() => expect(sent(fetch, "POST", "/review/3")).toHaveLength(1));
+    expect(chosen(fetch, "/review/3")).toEqual({
+      entryId: 6,
+      kind: "episode",
+      also: [],
+      season: 1,
+      episode: 2,
+      last: 4,
+    });
+  });
+
+  it("waits for a special to be picked when the name doesn't say which", async () => {
+    const fetch = fakeEngine({ "/review": [offDisc(4)], "/review/4/episodes": list() });
+    renderMatch();
+
+    const specials = await screen.findByRole("group", { name: "Which special" });
+
+    expect(codes(specials)).toEqual(["S00E02", "S00E03", "S00E01"]);
+    expect(screen.getByRole("button", { name: "Pick the special first" })).toBeDisabled();
+    const [[asked]] = sent(fetch, "GET", "/review/4/episodes") as [[unknown]];
+    expect(new URL(String(asked)).search).toBe("?entry=6&kind=special");
+  });
+
+  it("takes the specials ticked for a file that holds more than one", async () => {
+    const fetch = fakeEngine({
+      "/review": [offDisc(4)],
+      "/review/4/episodes": list(),
+      "POST /review/4": { placed: 1 },
+    });
+    renderMatch();
+    const specials = await screen.findByRole("group", { name: "Which special" });
+
+    tick(specials, "S00E02");
+    tick(specials, "S00E03");
+
+    expect(screen.queryByText("This file holds")).not.toBeInTheDocument();
+    (
+      await screen.findByRole("button", { name: "Confirm S00E02 and S00E03 of Glass Orchard" })
+    ).click();
+    await waitFor(() => expect(sent(fetch, "POST", "/review/4")).toHaveLength(1));
+    expect(chosen(fetch, "/review/4")).toEqual({
+      entryId: 6,
+      kind: "special",
+      also: [],
+      episode: 2,
+      last: 3,
+    });
+  });
+
+  it("waits when the ones ticked don't follow each other, and says why", async () => {
+    fakeEngine({ "/review": [offDisc(4)], "/review/4/episodes": list() });
+    renderMatch();
+    const specials = await screen.findByRole("group", { name: "Which special" });
+
+    tick(specials, "S00E01");
+    tick(specials, "S00E03");
+
+    expect(
+      await screen.findByText(
+        "Those aren't in a row. Maku can file a video as several only when they follow each other.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pick ones in a row first" })).toBeDisabled();
+  });
+
+  it("files one part of a special, and the next file here as its other part", async () => {
+    const fetch = fakeEngine({
+      "/review": [offDisc(4), offDisc(5), waiting(6, 6)],
+      "/review/4/episodes": list(),
+      "POST /review/4": { placed: 2 },
+    });
+    renderMatch();
+    tick(await screen.findByRole("group", { name: "Which special" }), "S00E02");
+
+    (await screen.findByRole("radio", { name: "One part of it" })).click();
+
+    expect(await screen.findByRole("textbox", { name: "Part" })).toHaveValue("1");
+    const other = screen.getByRole("checkbox", { name: /The next file here is its other part/ });
+    expect(other).toBeChecked();
+    expect(other.closest("label")).toHaveTextContent("disc2_title05.mkv");
+    const next = screen.getByRole("region", { name: "Up next" });
+    expect(within(next).getByText("part 2 of this choice")).toBeInTheDocument();
+    screen.getByRole("button", { name: "Confirm S00E02 of Glass Orchard, in 2 parts" }).click();
+    await waitFor(() => expect(sent(fetch, "POST", "/review/4")).toHaveLength(1));
+    expect(chosen(fetch, "/review/4")).toEqual({
+      entryId: 6,
+      kind: "special",
+      also: [],
+      episode: 2,
+      part: 1,
+      other: 5,
+    });
+  });
+
+  it("files a part alone when the next file isn't its other one", async () => {
+    const fetch = fakeEngine({
+      "/review": [offDisc(4), offDisc(5)],
+      "/review/4/episodes": list(),
+      "POST /review/4": { placed: 1 },
+    });
+    renderMatch();
+    tick(await screen.findByRole("group", { name: "Which special" }), "S00E02");
+    (await screen.findByRole("radio", { name: "One part of it" })).click();
+
+    (await screen.findByRole("checkbox", { name: /The next file here/ })).click();
+    fireEvent.change(screen.getByRole("textbox", { name: "Part" }), { target: { value: "2" } });
+
+    const next = screen.getByRole("region", { name: "Up next" });
+    expect(within(next).queryByText(/of this choice/)).not.toBeInTheDocument();
+    (
+      await screen.findByRole("button", { name: "Confirm part 2 of S00E02 of Glass Orchard" })
+    ).click();
+    await waitFor(() => expect(sent(fetch, "POST", "/review/4")).toHaveLength(1));
+    expect(chosen(fetch, "/review/4")).toEqual({
+      entryId: 6,
+      kind: "special",
+      also: [],
+      episode: 2,
+      part: 2,
+    });
+  });
+
+  it("leaves the file that's the other part out of the others the choice goes for", async () => {
+    const disc = (id: number, alike: number[]): WaitingFile => ({ ...offDisc(id), alike });
+    const fetch = fakeEngine({
+      "/review": [disc(4, [5, 6]), disc(5, [4, 6]), disc(6, [4, 5])],
+      "/review/4/episodes": list(),
+      "POST /review/4": { placed: 3 },
+    });
+    renderMatch();
+    tick(await screen.findByRole("group", { name: "Which special" }), "S00E02");
+    expect(
+      await screen.findByRole("checkbox", { name: /Use this for the 2 other files here/ }),
+    ).toBeChecked();
+
+    (await screen.findByRole("radio", { name: "One part of it" })).click();
+
+    expect(
+      await screen.findByRole("checkbox", { name: /Use this for the other file here/ }),
+    ).toBeChecked();
+    screen.getByRole("button", { name: "Confirm S00E02 of Glass Orchard, in 2 parts" }).click();
+    await waitFor(() => expect(sent(fetch, "POST", "/review/4")).toHaveLength(1));
+    expect(chosen(fetch, "/review/4")).toEqual({
+      entryId: 6,
+      kind: "special",
+      also: [6],
+      episode: 2,
+      part: 1,
+      other: 5,
+    });
+  });
+
+  it("asks about no other files when the only one like it is its other part", async () => {
+    const disc = (id: number, alike: number[]): WaitingFile => ({ ...offDisc(id), alike });
+    fakeEngine({ "/review": [disc(4, [5]), disc(5, [4])], "/review/4/episodes": list() });
+    renderMatch();
+    tick(await screen.findByRole("group", { name: "Which special" }), "S00E02");
+    expect(
+      await screen.findByRole("checkbox", { name: /Use this for the other file here/ }),
+    ).toBeChecked();
+
+    (await screen.findByRole("radio", { name: "One part of it" })).click();
+
+    await screen.findByRole("checkbox", { name: /The next file here is its other part/ });
+    expect(screen.queryByRole("checkbox", { name: /Use this for/ })).not.toBeInTheDocument();
+  });
+
+  it("offers the next file as the other part only of two", async () => {
+    fakeEngine({ "/review": [offDisc(4), offDisc(5)], "/review/4/episodes": list() });
+    renderMatch();
+    tick(await screen.findByRole("group", { name: "Which special" }), "S00E02");
+    (await screen.findByRole("radio", { name: "One part of it" })).click();
+
+    fireEvent.change(await screen.findByRole("textbox", { name: "Part" }), {
+      target: { value: "3" },
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("checkbox", { name: /The next file here/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("button", { name: "Confirm part 3 of S00E02 of Glass Orchard" }),
+    ).toBeEnabled();
+  });
+
+  it("files an extra as none of the specials listed", async () => {
+    const fetch = fakeEngine({
+      "/review": [offDisc(4)],
+      "/review/4/episodes": list(),
+      "POST /review/4": { placed: 1 },
+    });
+    renderMatch();
+    const specials = await screen.findByRole("group", { name: "Which special" });
+    tick(specials, "S00E02");
+
+    within(specials)
+      .getByRole("checkbox", { name: /None of these/ })
+      .click();
+
+    expect(within(specials).getByRole("checkbox", { name: /S00E02/ })).not.toBeChecked();
+    (await screen.findByRole("button", { name: "Confirm an extra of Glass Orchard" })).click();
+    await waitFor(() => expect(sent(fetch, "POST", "/review/4")).toHaveLength(1));
+    expect(chosen(fetch, "/review/4")).toEqual({
+      entryId: 6,
+      kind: "special",
+      also: [],
+      extra: true,
+    });
+  });
+
+  it("starts a file its name calls an extra as none of the specials", async () => {
+    const credits: WaitingFile = { ...offDisc(4), kind: "extra" };
+    fakeEngine({ "/review": [credits], "/review/4/episodes": list() });
+    renderMatch();
+
+    const specials = await screen.findByRole("group", { name: "Which special" });
+
+    expect(within(specials).getByRole("checkbox", { name: /None of these/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Confirm an extra of Glass Orchard" })).toBeEnabled();
+    tick(specials, "S00E03");
+    expect(
+      await screen.findByRole("button", { name: "Confirm S00E03 of Glass Orchard" }),
+    ).toBeEnabled();
+    expect(within(specials).getByRole("checkbox", { name: /None of these/ })).not.toBeChecked();
+  });
+
+  it("finds an episode in its list by its name or its number", async () => {
+    fakeEngine({ "/review": [waiting(3, 3)], "/review/3/episodes": list(spot(1, 3)) });
+    renderMatch();
+    const episodes = await screen.findByRole("group", { name: "Which episode" });
+    const find = screen.getByRole("searchbox", { name: "Find it by name or number" });
+
+    fireEvent.change(find, { target: { value: "the well" } });
+    expect(codes(episodes)).toEqual(["S01E02"]);
+    fireEvent.change(find, { target: { value: "s01e04" } });
+    expect(codes(episodes)).toEqual(["S01E04"]);
+    fireEvent.change(find, { target: { value: "lighthouse" } });
+
+    expect(within(episodes).getByText("Nothing in its list by that name.")).toBeInTheDocument();
+    // What's ticked stays ticked, and the button still says what it is.
+    expect(screen.getByRole("button", { name: "Confirm S01E03 of Glass Orchard" })).toBeEnabled();
+  });
+
+  it("ticks where one video sits, and keeps it there when nothing is changed", async () => {
+    const fetch = fakeEngine({
+      "/review": [ONE],
+      "/review/3/episodes": list(spot(1, 2), true),
+      "POST /review/3/keep": null,
+    });
+    renderMatch("/match?file=3");
+
+    const episodes = await screen.findByRole("group", { name: "Which episode" });
+    expect(within(episodes).getByRole("checkbox", { name: /S01E02/ })).toBeChecked();
+    expect(screen.getByText(/^It stays where it is\./)).toBeInTheDocument();
+    screen.getByRole("button", { name: "Confirm S01E02 of The Harbour Line" }).click();
+
+    expect(await screen.findByText("Title 1")).toBeInTheDocument();
+    const asked = sent(fetch, "POST", "/review/3").map(([input]) => new URL(String(input)));
+    expect(asked.map((url) => url.pathname)).toEqual(["/review/3/keep"]);
+  });
+
+  it("moves one video to the episode ticked instead", async () => {
+    const fetch = fakeEngine({
+      "/review": [ONE],
+      "/review/3/episodes": list(spot(1, 2), true),
+      "POST /review/3": { placed: 1, waiting: 0, titleId: 1, title: "The Harbour Line" },
+    });
+    renderMatch("/match?file=3");
+    const episodes = await screen.findByRole("group", { name: "Which episode" });
+
+    tick(episodes, "S01E02");
+    tick(episodes, "S01E04");
+
+    expect(await screen.findByText(/^Only this video moves\./)).toBeInTheDocument();
+    screen.getByRole("button", { name: "Confirm S01E04 of The Harbour Line" }).click();
+    expect(await screen.findByText("Title 1")).toBeInTheDocument();
+    expect(chosen(fetch, "/review/3")).toEqual({
+      entryId: 1,
+      kind: "episode",
+      also: [],
+      season: 1,
+      episode: 4,
+    });
+  });
+
+  it("keeps the part a video was said to be, till the owner says it holds all of it", async () => {
+    const part: WaitingFile = { ...ONE, kind: "special" };
+    const fetch = fakeEngine({
+      "/review": [part],
+      "/review/3/episodes": list(spot(0, 2, { part: 2 }), true),
+      "POST /review/3": { placed: 1, waiting: 0, titleId: 1, title: "The Harbour Line" },
+    });
+    renderMatch("/match?file=3");
+
+    expect(await screen.findByRole("radio", { name: "One part of it" })).toBeChecked();
+    expect(screen.getByRole("textbox", { name: "Part" })).toHaveValue("2");
+    expect(screen.getByText(/^It stays where it is\./)).toBeInTheDocument();
+    // One video is asked about alone: no other file comes with it.
+    expect(screen.queryByRole("checkbox", { name: /The next file here/ })).not.toBeInTheDocument();
+    screen.getByRole("radio", { name: "All of it" }).click();
+    (await screen.findByRole("button", { name: "Confirm S00E02 of The Harbour Line" })).click();
+
+    expect(await screen.findByText("Title 1")).toBeInTheDocument();
+    // Where it sits is said in full: its name may say otherwise.
+    expect(chosen(fetch, "/review/3")).toEqual({
+      entryId: 1,
+      kind: "special",
+      also: [],
+      episode: 2,
+    });
+  });
+
+  it("keeps a video where it sits when its list has no such episode", async () => {
+    const part: WaitingFile = { ...ONE, kind: "special" };
+    const fetch = fakeEngine({
+      "/review": [part],
+      "/review/3/episodes": list(spot(0, 9, { part: 2 }), true),
+      "POST /review/3/keep": null,
+    });
+    renderMatch("/match?file=3");
+
+    const specials = await screen.findByRole("group", { name: "Which special" });
+    expect(within(specials).queryAllByRole("checkbox", { checked: true })).toEqual([]);
+    expect(screen.getByText(/^It stays where it is\./)).toBeInTheDocument();
+    screen.getByRole("button", { name: "Confirm The Harbour Line" }).click();
+
+    expect(await screen.findByText("Title 1")).toBeInTheDocument();
+    const asked = sent(fetch, "POST", "/review/3").map(([input]) => new URL(String(input)));
+    expect(asked.map((url) => url.pathname)).toEqual(["/review/3/keep"]);
+  });
+
+  it("is one stop for the Tab key, the arrow keys going along its rows", async () => {
+    fakeEngine({ "/review": [waiting(3, 3)], "/review/3/episodes": list(spot(1, 3)) });
+    renderMatch();
+    const episodes = await screen.findByRole("group", { name: "Which episode" });
+    const rows = within(episodes).getAllByRole("checkbox");
+    const row = (index: number) => rows[index] as HTMLElement;
+    const stops = () => rows.map((each) => each.tabIndex);
+
+    expect(stops()).toEqual([-1, 0, -1, -1, -1]); // at what's ticked: S01E03, the second row
+    fireEvent.keyDown(row(1), { key: "ArrowDown" });
+    expect(row(2)).toHaveFocus();
+    expect(stops()).toEqual([-1, -1, 0, -1, -1]);
+    fireEvent.keyDown(row(2), { key: "End" });
+    expect(row(4)).toHaveFocus();
+    fireEvent.keyDown(row(4), { key: "ArrowDown" });
+    expect(row(4)).toHaveFocus(); // the last one
+    fireEvent.keyDown(row(4), { key: "Home" });
+    expect(row(0)).toHaveFocus();
+    fireEvent.keyDown(row(0), { key: "ArrowUp" });
+    expect(row(0)).toHaveFocus();
+    expect(stops()).toEqual([0, -1, -1, -1, -1]);
+  });
+
+  it("stops at its first row while nothing is ticked, and at None of these", async () => {
+    fakeEngine({ "/review": [offDisc(4)], "/review/4/episodes": list() });
+    renderMatch();
+    const specials = await screen.findByRole("group", { name: "Which special" });
+    const stops = () =>
+      within(specials)
+        .getAllByRole("checkbox")
+        .map((row) => row.tabIndex);
+
+    expect(stops()).toEqual([0, -1, -1, 0]); // S00E02, S00E03, S00E01, None of these
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find it by name or number" }), {
+      target: { value: "frost" },
+    });
+    expect(stops()).toEqual([0, 0]); // the one found, and None of these
+  });
+
+  it("says why when a list can't be had, and takes the number instead", async () => {
+    fakeEngine({
+      "/review": [waiting(3, 3)],
+      "/review/3/episodes": () =>
+        Response.json({ detail: "Maku couldn't reach api.themoviedb.org." }, { status: 503 }),
+    });
+    renderMatch();
+
+    expect(
+      await screen.findByText("Maku couldn't reach api.themoviedb.org. Give its number instead."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Episode" })).toHaveValue("3");
+    expect(
+      screen.getByRole("button", { name: "Confirm episode 3 of Glass Orchard" }),
+    ).toBeEnabled();
+  });
+
+  it("shows the list's shape while it comes", async () => {
+    fakeEngine({ "/review": [waiting(3, 3)], "/review/3/episodes": () => new Promise(() => {}) });
+    renderMatch();
+
+    expect(await screen.findByRole("status", { name: "Loading its list" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Episode" })).not.toBeInTheDocument();
+  });
+
+  it("keeps each guess's ticks to its own list", async () => {
+    fakeEngine({
+      "/review": [waiting(3, 3)],
+      "/review/3/episodes": (_init: unknown, url: URL) =>
+        list(spot(1, url.searchParams.get("entry") === "6" ? 3 : 4)),
+    });
+    renderMatch();
+    tick(await screen.findByRole("group", { name: "Which episode" }), "S01E02");
+    expect(
+      await screen.findByRole("button", { name: "Confirm S01E02 and S01E03 of Glass Orchard" }),
+    ).toBeEnabled();
+
+    fireEvent.keyDown(window, { key: "2" });
+
+    expect(
+      await screen.findByRole("button", { name: "Confirm S01E04 of The Harbour Line" }),
+    ).toBeEnabled();
+    fireEvent.keyDown(window, { key: "1" });
+    expect(
+      await screen.findByRole("button", { name: "Confirm S01E02 and S01E03 of Glass Orchard" }),
+    ).toBeEnabled();
+  });
+
+  it("asks for no list for a film", async () => {
+    const film: Guess = { ...ORCHARD, entryId: -7202, title: "Northern Lights", kind: "movie" };
+    const fetch = fakeEngine({ "/review": [{ ...waiting(3, 3), guesses: [film, ORCHARD] }] });
+    renderMatch();
+    expect(await screen.findByRole("textbox", { name: "Episode" })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "2" });
+    await waitFor(() => expect(sent(fetch, "GET", "/review/3/episodes")).toHaveLength(1));
+    screen.getByRole("radio", { name: "Movie" }).click();
+    await waitFor(() => expect(screen.queryByText("Which episode")).not.toBeInTheDocument());
+
+    expect(sent(fetch, "GET", "/review/3/episodes")).toHaveLength(1);
+  });
+
+  it("keeps to the numbers while a whole title's match is changed", async () => {
+    const fetch = fakeEngine({
+      "/review": [waiting(3, 1, [4, 5])],
+      "/titles/1": { name: "Glass Orchard" },
+      "/review/3/episodes": list(spot(1, 1)),
+    });
+    renderMatch("/match?title=1");
+
+    expect(await screen.findByRole("textbox", { name: "Episode" })).toHaveValue("1");
+    expect(sent(fetch, "GET", "/review/3/episodes")).toHaveLength(0);
+  });
+
+  it("asks for the list again as what the owner says the file is", async () => {
+    const fetch = fakeEngine({
+      "/review": [waiting(3, 3)],
+      "/review/3/episodes": list(spot(1, 3)),
+    });
+    renderMatch();
+    await screen.findByRole("group", { name: "Which episode" });
+
+    screen.getByRole("radio", { name: "Special or extra" }).click();
+
+    expect(await screen.findByRole("group", { name: "Which special" })).toBeInTheDocument();
+    const asked = sent(fetch, "GET", "/review/3/episodes").map(
+      ([input]) => new URL(String(input)).search,
+    );
+    expect(asked).toEqual(["?entry=6&kind=episode", "?entry=6&kind=special"]);
   });
 });
