@@ -8,6 +8,8 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+## 1.9.0 - 2026-12-30
+
 ### Added
 - Pick a video's episode from its show's own list. On "Which title is this?", under what the
   file is, the series you picked lists its episodes or its specials: the ones your library is
