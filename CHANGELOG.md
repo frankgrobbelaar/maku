@@ -8,6 +8,8 @@ shows these notes when it offers the update.
 
 ## Unreleased
 
+## 1.8.0 - 2026-12-30
+
 ### Added
 - Change one video's match at any time: "Change match…" is in every video's menu on a
   title's page, in its details, and on Tidy up's changes and copies. "Which title is this?"
